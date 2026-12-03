@@ -1,18 +1,9 @@
 ---
 sidebar_position: 1
-title: Claude
+title: Overview
 toc_min_heading_level: 2
 toc_max_heading_level: 4
 ---
-import Image from '@site/src/components/Image';
-import VersionedLink from '@site/src/components/VersionedLink';
-import Thumbnail from '@site/src/components/Thumbnail';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
-
-
-
-## Overview
 
 The DronaHQ Voice MCP server exposes your voice agents as tools via the Model Context Protocol (MCP), so you can manage agents, phone numbers, and calls from any MCP-compatible AI assistant (like Claude) or agent framework.
 
@@ -30,83 +21,18 @@ The hosted server uses Streamable HTTP at:
 
 You sign in with your DronaHQ account over OAuth. No token is needed.
 
-1. **Add the server.** Add `https://mcp.dronahq.com/voice/mcp` to your MCP client using the instructions for your client below.
+1. **Add the server.** Add `https://mcp.dronahq.com/voice/mcp` to your MCP client using the steps on your client's page under [Connect your client](#connect-your-client).
 2. **Sign in.** Your client signs you in with your DronaHQ account when it connects.
 
-## Connect your agent
+## Connect your client
 
-### Claude
+Pick your MCP client and follow its page to add the server and sign in:
 
-For Claude Desktop and claude.ai, add the server as a custom connector. The steps depend on your Claude plan.
-
-#### Individual plans
-
-1. Go to Customize > Connectors, select Add, then Custom > Web.
-2. Enter DronaHQ Voice as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Continue.
-3. Select Connect, then sign in with your DronaHQ account in the browser.
-
-#### Team and Enterprise plans
-
-Members can't add a custom connector themselves. An Owner adds it for the organization:
-
-1. Go to Organization settings > Connectors, select Add, then Custom. If Claude asks for the connector type, choose Web.
-2. Enter DronaHQ Voice as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Add.
-3. Each member then goes to Customize > Connectors, finds DronaHQ Voice (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
-
-### Claude Code
-
-```bash
-claude mcp add --transport http dronahq-voice https://mcp.dronahq.com/voice/mcp
-```
-
-Then run `/mcp` in a Claude Code session, select `dronahq-voice`, and choose Authenticate.
-
-### Windsurf
-
-Add the server to `~/.codeium/windsurf/mcp_config.json`. Windsurf uses `serverUrl` instead of `url`.
-
-```json
-{
-  "mcpServers": {
-    "dronahq-voice": {
-      "serverUrl": "https://mcp.dronahq.com/voice/mcp"
-    }
-  }
-}
-```
-
-### VS Code
-
-Add the server to `~/.vscode/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "dronahq-voice": {
-      "url": "https://mcp.dronahq.com/voice/mcp"
-    }
-  }
-}
-```
-
-Complete the sign-in when VS Code asks you to authenticate.
-
-### Other clients (HTTP)
-
-Any MCP client that supports Streamable HTTP and OAuth can connect with the endpoint URL above.
-
-If your client can't connect to a remote server directly, run it through the mcp-remote adapter:
-
-```json
-{
-  "mcpServers": {
-    "dronahq-voice": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://mcp.dronahq.com/voice/mcp"]
-    }
-  }
-}
-```
+- [Claude and Claude Code](./clients/claude.md)
+- [Cursor](./clients/cursor.md)
+- [Windsurf](./clients/windsurf.md)
+- [VS Code](./clients/vs-code.md)
+- [Other clients (HTTP)](./clients/other-clients.md)
 
 Once connected, try asking your agent: “List my DronaHQ voice agents.”
 
