@@ -245,7 +245,7 @@ Every row of the list, and the base of [Get a call](#get-a-call).
 | `provider` | string | The telephony provider that carried the call (`plivo`, `twilio`, …); empty for web calls |
 | `provider_call_sid` | string | The provider's own ID for the call (Twilio CallSid, Plivo CallUUID, …), to match it against the carrier's records; empty for web calls |
 | `phone_uuid` | string | The ID of **your** number the call used — the value the [Campaign API](/agents/voice-agent/api/campaigns) takes as `from_phone_uuid`; empty for web calls |
-| `agent_draft` | boolean | `true` when the call used the agent's unpublished draft (a dispatch with `"agent_version": "draft"`, or a test call from the agent builder), whether or not it was answered |
+| `agent_draft` | boolean | `true` when the call used the agent's unpublished draft (a [test call](/agents/voice-agent/api/dispatch#place-a-test-call), a dispatch with `"agent_version": "draft"`, or a test call from the agent builder), whether or not it was answered |
 | `type` | string | `web`, `inbound-phone`, or `outbound-phone` |
 | `direction` | string | `inbound` or `outbound`; empty for web calls |
 | `end_reason` | string | Why the call ended — see [End reasons](#end-reasons) |

@@ -12,6 +12,7 @@ The Phone Numbers API lists, adds, deletes, links and unlinks the **phone number
 - Look up a number's `phone_uuid` to start a [campaign](/agents/voice-agent/api/campaigns) from it.
 - Add the numbers you buy at Twilio, Plivo or Vobiz without opening DronaHQ.
 - Link a number to an agent, so the agent answers calls to it or calls from it.
+- Set how calls from a number behave: leave a voicemail on an answering machine, ring for longer, limit the call.
 - Take a number away from an agent, or out of the workspace, when you stop using it.
 
 This API can't change a number once it is added. To change a number's label or credentials, delete it and add it again.
@@ -20,7 +21,7 @@ This API can't change a number once it is added. To change a number's label or c
 
 - An [API Key](/agents/developer/api-keys) with the **Phone numbers** scope.
 - The older **Voice Agent** scope doesn't give access to this API. To use an older key that has only **Voice Agent**, edit it under **Developer → API Keys** and add the **Phone numbers** scope.
-- The key's **Agent Access** decides which numbers it reaches. See [Keys limited to some agents](#keys-limited-to-some-agents).
+- A key with the scope reaches every number in the workspace. Its **Agent Access** decides which agents it may link to them. See [Keys limited to some agents](#keys-limited-to-some-agents).
 
 ## Authentication
 
@@ -63,17 +64,16 @@ A number has two ids, and the other APIs take different ones:
 
 ## Keys limited to some agents
 
-A number belongs to the workspace, not to one agent, so a key set to **All Agents** reaches every number. A key limited to **specific agents** reaches what its agents use:
+A number belongs to the workspace, not to one agent, so every key with the **Phone numbers** scope reaches every number. For a key limited to **specific agents**, the list decides which agents it may act on:
 
-| The key | Which numbers |
+| The key | What it may do |
 |---|---|
-| Sees | Numbers linked to one of its agents, and numbers linked to no agent: the numbers its agents can call from. A number linked only to other agents is left out of the list, and a request for it fails with `403` |
-| Adds | Any number. A new number is linked to no agent |
-| Deletes | A number whose linked agents are all on its list, and that no other agent receives inbound calls on. Otherwise it's a `403`, because deleting it would take it away from them |
-| Links | A number it sees, to one of its own agents. Naming another agent is a `403` |
+| Sees and adds | Any number |
+| Links | Any number, to one of its own agents. Naming another agent is a `403` |
 | Unlinks | Its own agents only. Naming another agent is a `403` |
+| Deletes | A number that no agent outside its list is linked to or answers inbound calls on. Otherwise it's a `403`, because deleting it would take the number away from them |
 
-In what it returns, the key sees only its own agents: `agents` leaves the others out, and `inbound_taken_by` is `null` when another agent holds the number. The same goes for a refused link: the error names the agent that already answers on the number only when the key can access that agent.
+In what it returns, the key sees only its own agents: `agents` leaves the others out and `other_agents_linked` counts them, so a shared number never looks free. `inbound_taken_by` is `null` when another agent holds the number. The same goes for a refused link: the error names the agent that already answers on the number only when the key can access that agent.
 
 ---
 
@@ -81,10 +81,19 @@ In what it returns, the key sees only its own agents: `agents` leaves the others
 
 `GET /voice/phone_numbers`
 
-Returns every number the key can see, most recently added first. There are no parameters and no pagination.
+Returns the workspace's numbers, most recently added first, a page at a time.
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `100` | How many to return, from 1 to 500 |
+| `offset` | integer | `0` | How many to skip |
+
+While `has_more` is `true`, ask again with `offset` raised by `limit`. Go by `has_more`, not by how many came back.
 
 ```bash
-curl https://<your-dronahq-host>/voice/phone_numbers \
+curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
   -H "api-key: sk_your-generated-secret-here"
 ```
 
@@ -94,6 +103,7 @@ curl https://<your-dronahq-host>/voice/phone_numbers \
 {
   "status": "success",
   "count": 2,
+  "has_more": false,
   "phone_numbers": [
     {
       "phone_uuid": "e5b0c2d4-6a1f-4c3e-9b7d-2f8a1c0e4d63",
@@ -103,6 +113,7 @@ curl https://<your-dronahq-host>/voice/phone_numbers \
       "agents": [
         { "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a", "agent_name": "Order Helper" }
       ],
+      "other_agents_linked": 0,
       "is_linked": true,
       "capabilities": { "voice": true, "sms": true, "mms": true, "fax": false, "sms_enabled": true },
       "sip_trunk_uuid": null,
@@ -115,6 +126,7 @@ curl https://<your-dronahq-host>/voice/phone_numbers \
       "label": null,
       "provider": "plivo",
       "agents": [],
+      "other_agents_linked": 0,
       "is_linked": false,
       "capabilities": { "voice": true, "sms": false, "mms": false, "fax": false, "sms_enabled": false },
       "sip_trunk_uuid": null,
@@ -127,11 +139,13 @@ curl https://<your-dronahq-host>/voice/phone_numbers \
 
 | Field | Description |
 |---|---|
+| `count`, `has_more` | How many numbers are on this page, and whether there are more after it |
 | `phone_uuid` | The number's id. See [the two ids](#endpoints) |
 | `phone_number` | The number in E.164 |
 | `label` | The name you gave it, or `null` |
 | `provider` | `twilio`, `plivo`, `vobiz` or `sip` |
 | `agents` | The agents the number is linked to, with their names. Only agents the key can access are listed |
+| `other_agents_linked` | How many more agents the number is linked to, outside the key's Agent Access. Always `0` for a key set to All Agents |
 | `is_linked` | `true` when the number is linked to any agent, including agents the key can't access |
 | `capabilities` | What the number can do, as the provider reported it when the number was added: `voice`, `sms`, `mms`, `fax`. `sms_enabled` is the value you sent on add. The builder's SMS tool offers a number when `sms` or `sms_enabled` is `true` |
 | `sip_trunk_uuid` | For a `sip` number, the SIP trunk it calls through. Otherwise `null` |
@@ -176,7 +190,7 @@ A number that isn't in the key's workspace is a `404`, and so is a `phone_uuid` 
 
 `GET /voice/phone_numbers/providers`
 
-Returns the telephony providers, by name. A number can be added for a provider whose `is_supported` is `true`. Use its `provider_id` as `provider` when you [add a number](#add-a-number).
+Returns the telephony providers, by name. A number can be added for a provider whose `is_supported` is `true`. Use its `provider_id` as `provider` when you [add a number](#add-a-number). `outbound_settings` is the [call settings](#call-settings) its numbers take, as [JSON Schema](https://json-schema.org/draft/2020-12/schema): the keys, their allowed values or range, and their defaults. It is `null` for a provider whose numbers take none.
 
 ```bash
 curl https://<your-dronahq-host>/voice/phone_numbers/providers \
@@ -195,7 +209,15 @@ curl https://<your-dronahq-host>/voice/phone_numbers/providers \
       "short_description": "…",
       "supports_sip": true,
       "supports_sms": true,
-      "is_supported": true
+      "is_supported": true,
+      "outbound_settings": {
+        "type": "object",
+        "properties": {
+          "timeout": { "type": "string", "enum": ["15", "30", "60", "90"], "default": "60", "description": "How long to ring before marking as no-answer." },
+          "…": "timeLimit, connectSound, amd and dtmf"
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }
@@ -228,7 +250,7 @@ An unknown field is **rejected** with `422`, so a misspelt field fails loudly.
 | `twilio` | `account_sid`, `auth_token` |
 | `plivo` | `auth_id`, `auth_token` |
 | `vobiz` | `auth_id`, `auth_token` |
-| `sip` | `sip_trunk_uuid`: a SIP trunk set up in the app under **SIP Trunking**. The number is registered on the trunk. See [SIP trunks](/agents/voice-agent/telephony/sip-trunks/introduction) |
+| `sip` | `sip_trunk_uuid`: a SIP trunk from the [SIP Trunks API](/agents/voice-agent/api/sip-trunks) or the app's **SIP Trunking** screen. The number is registered on the trunk. See [SIP trunks](/agents/voice-agent/telephony/sip-trunks/introduction) |
 
 Where to find these credentials at each provider is in the [telephony guides](/agents/voice-agent/telephony/introduction).
 
@@ -262,6 +284,7 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
     "label": "US support line",
     "provider": "twilio",
     "agents": [],
+    "other_agents_linked": 0,
     "is_linked": false,
     "capabilities": { "voice": true, "sms": true, "mms": true, "fax": false, "sms_enabled": true },
     "sip_trunk_uuid": null,
@@ -273,9 +296,26 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
 
 `phone_number` has the same shape as an item of [List numbers](#list-numbers). A new number is linked to no agent. Save `phone_uuid`: the other routes use it.
 
-:::tip Before you retry
-If a request times out, check [List numbers](#list-numbers) before sending it again: the first request may still have added the number. A retry sent after the first request finished fails with `409` (`This phone number is already added.`), but one sent while the first is still running can add the number twice.
-:::
+### Retry safely
+
+If a request times out, you can't tell whether the number was added. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one add, and send the same request again with the same key:
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60" \
+  -d '{ "provider": "twilio", "phone_number": "+14155550100", "auth_config": { "account_sid": "AC…", "auth_token": "…" } }'
+```
+
+- **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
+- **The first request failed:** the key is free again, so the retry runs.
+- The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
+- Credential values aren't compared or kept, only their names. A refused add isn't stored, so you can fix a wrong token and retry with the same key.
+
+Without the header, a retry sent after the first request finished fails with `409` (`This phone number is already added.`), and one sent while the first is still running can add the number twice.
 
 ---
 
@@ -286,6 +326,7 @@ If a request times out, check [List numbers](#list-numbers) before sending it ag
 Removes a number from your workspace **permanently**, as **Delete** does in the app. A `sip` number is also removed from its SIP trunk.
 
 - The number stays yours at the provider. DronaHQ doesn't release it, so you keep paying for it there until you release it yourself.
+- **Other agents.** A key limited to some agents can't delete a number that an agent outside its list uses. It's a `403` that says how many agents still use it, or that one still answers on it.
 - **Unlink it first.** Delete doesn't take the number out of the call settings of the agents linked to it. [Unlink agents from a number](#unlink-agents-from-a-number) does.
 
 ```bash
@@ -328,8 +369,52 @@ Linking changes the agent's **draft**. Inbound calls to the number reach the age
 | `agent_uuid` | string | Yes | The voice agent to link the number to |
 | `direction` | string | Yes | `inbound` or `outbound`. To use a number both ways, link it twice |
 | `is_default` | boolean | No | Outbound only: `true` makes this the agent's default outbound number. Default `false`, which leaves the agent's default where it is |
+| `settings` | object | No | Outbound only: the number's [call settings](#call-settings) |
 
-An unknown field, a `direction` other than `inbound` or `outbound`, or `is_default` with `inbound` is rejected with `422`.
+An unknown field, a `direction` other than `inbound` or `outbound`, or `is_default` or `settings` with `inbound` is rejected with `422`.
+
+### Call settings
+
+`settings` says how calls **from this number** behave, as the number's settings in **Call Configuration** do. Inbound calls don't read them. Which ones a number takes depends on its provider:
+
+| Setting | Values | Twilio, Plivo | Vobiz | SIP |
+|---|---|---|---|---|
+| `timeout` | Seconds to ring before it counts as not answered: `"15"`, `"30"`, `"60"` (default) or `"90"` | ✅ | ✅ | ✅ |
+| `timeLimit` | The longest the call may last, in seconds: `"300"`, `"600"`, `"900"` (default), `"1800"` or `"3600"`. The agent's total call timeout (`config.call.conversationSettings.totalCallTimeout`) also ends the call, so set both | ✅ | ❌ | ❌ |
+| `amd` | Answering-machine detection: `false` (default), or an object. See below | ✅ | ✅ | ❌ |
+| `dtmf` | `true` or `false` (default): keypad input during the call | ✅ | ❌ | ✅ |
+| `connectSound` | Played from the answer until the agent speaks: `{"sound": "off"}` (default), `{"sound": "ring"}`, or `{"sound": "custom", "url": "https://…"}` | ✅ | ✅ | ✅ |
+
+[List providers](#list-providers) returns the exact values for your workspace. A setting or a value the number doesn't take is a `422` that lists what it takes, and nothing is saved.
+
+To leave a voicemail when a machine answers:
+
+```json
+{
+  "settings": {
+    "amd": {
+      "machineDetection": "Voicemail",
+      "timeout": 4,
+      "voicemail": { "type": "tts", "message": "Hi, this is Acme returning your call. Please call us back.", "hangupAfter": true }
+    }
+  }
+}
+```
+
+| `amd` field | Description |
+|---|---|
+| `machineDetection` | `HangUp` ends the call when a machine answers. `Voicemail` leaves `voicemail` after the beep |
+| `timeout` | Whole seconds, `0` to `12`: how long the agent's greeting waits while the carrier decides. Default `2` |
+| `voicemail.type` | `tts` says `message`. `audio` plays `url` |
+| `voicemail.message` | Said as written. `{{variable.NAME}}` isn't filled in here, so a message with `{{` is refused. At most 400 characters on Plivo and Vobiz; use `audio` for a longer one |
+| `voicemail.url` | A public `http(s)` link to an MP3 or WAV |
+| `voicemail.hangupAfter` | End the call after it. Default `true` |
+
+- **Each key you send replaces that setting.** `amd` and `connectSound` are replaced whole. `null` resets a setting to the provider's default, and the settings you leave out are kept.
+- **A newly linked number starts with the provider's defaults**, as one picked in the app does.
+- **To change the settings of a number that is already linked**, send link again with `settings`.
+- **Read them back** from the response's `settings`, or from `config.call.outbound` in [Get an agent](/agents/voice-agent/api/voice-agents#get-an-agent). The shape is the same, so you can edit what you read and send it.
+- A dispatch or campaign that calls from a number **not linked** to the agent uses the settings of the agent's default number.
 
 ### Example request
 
@@ -351,19 +436,29 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers/e5b0c2d4-6a1f-4c3e-
   "direction": "outbound",
   "changed": true,
   "is_default": true,
+  "settings": {
+    "timeout": "60",
+    "timeLimit": "900",
+    "connectSound": { "sound": "off", "url": "" },
+    "amd": false,
+    "dtmf": false
+  },
   "linked_agent_uuids": ["3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a"],
+  "other_agents_linked": 0,
   "publish_state": "unpublished_changes"
 }
 ```
 
 | Field | Description |
 |---|---|
-| `changed` | `false` when the number was already linked to the agent that way, so nothing was saved |
+| `changed` | `false` when the number was already linked to the agent that way, with those settings, so nothing was saved |
 | `is_default` | For an outbound link, whether this is now the agent's default outbound number. `null` for an inbound link |
+| `settings` | For an outbound link, the number's [call settings](#call-settings) on this agent. `null` for an inbound link |
 | `linked_agent_uuids` | The agents the number is linked to now. Only agents the key can access are listed |
+| `other_agents_linked` | How many other agents, outside the key's Agent Access, the number is linked to |
 | `publish_state` | `unpublished_changes`: the draft differs from the published version, so publish to make the link live. `not_published`: the agent has never been published. `up_to_date`: the published version already has it. `null` if it couldn't be read; the link is saved either way |
 
-Linking is safe to repeat. A link that is already there changes nothing, and `message` says `Phone number already linked`.
+Linking is safe to repeat. A link that is already there changes nothing, and `message` says `Phone number already linked`. With `settings` that differ, it reads `Phone number settings updated`.
 
 When another agent already answers inbound calls on the number, the `409` says so. `inbound_taken_by` names that agent if the key can access it, and is `null` otherwise, or when the number answers in another workspace:
 
@@ -411,7 +506,8 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers/e5b0c2d4-6a1f-4c3e-
   "message": "Phone number unlinked successfully",
   "phone_uuid": "e5b0c2d4-6a1f-4c3e-9b7d-2f8a1c0e4d63",
   "unlinked_agent_uuids": ["3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a"],
-  "linked_agent_uuids": []
+  "linked_agent_uuids": [],
+  "other_agents_linked": 0
 }
 ```
 
@@ -419,6 +515,7 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers/e5b0c2d4-6a1f-4c3e-
 |---|---|
 | `unlinked_agent_uuids` | The agents this request unlinked |
 | `linked_agent_uuids` | The agents still linked to the number. Only agents the key can access are listed |
+| `other_agents_linked` | How many agents outside the key's Agent Access the number is still linked to. Above `0`, the number is still in use |
 
 Unlinking is safe to repeat. When there is nothing to unlink, the request still succeeds, `unlinked_agent_uuids` is empty, and `message` says why: `Phone number is already unlinked`, or `Phone number is not linked to the requested agent(s)`.
 
@@ -432,9 +529,9 @@ Every error has a `detail` field, but its shape depends on the error:
 
 | `detail` is | When |
 |---|---|
-| A string, for example `"Phone number not found."` | `401` and `403` from the key or its Agent Access, and `404` for a number or, on link, an agent |
-| An object with a `message` | A number or credentials the provider refused (`400`), a SIP trunk that wasn't found (`404`), a number that is already added (`409`), a number another agent answers on (`409` on link, with `inbound_taken_by`), and `500` |
-| An array of errors | A body that fails validation (`422`): an unknown field, a missing `provider` or `phone_number`, a value that isn't a string in `auth_config`, a field over its length limit, an empty `agent_uuids`, or on link a missing `agent_uuid`, a wrong `direction`, or `is_default` with `inbound` |
+| A string, for example `"Phone number not found."` | `401` and `403` from the key or its Agent Access, `404` for a number or, on link, an agent, and `400`, `409` and `503` from the `Idempotency-Key` |
+| An object with a `message` | A call setting the number doesn't take (`422` on link), a number or credentials the provider refused (`400`), a SIP trunk that wasn't found (`404`), a number that is already added (`409`), a number another agent answers on (`409` on link, with `inbound_taken_by`), and `500` |
+| An array of errors | A body that fails validation (`422`): an unknown field, a missing `provider` or `phone_number`, a value that isn't a string in `auth_config`, a field over its length limit, an empty `agent_uuids`, or on link a missing `agent_uuid`, a wrong `direction`, or `is_default` or `settings` with `inbound` |
 
 ```json
 { "detail": { "status": "error", "message": "This phone number is already added." } }
@@ -448,15 +545,17 @@ Every error has a `detail` field, but its shape depends on the error:
 
 | HTTP status | Cause | Fix |
 |---|---|---|
-| `400` | Add only: the provider isn't supported, `phone_number` isn't E.164, the credentials are missing (a `sip_trunk_uuid` for `sip`), or the provider refused the credentials or the number. `detail.message` says which | Fix the field the message names. Check the credentials in the provider's console |
+| `400` | Add only: the `Idempotency-Key` is empty or over 255 characters, the provider isn't supported, `phone_number` isn't E.164, the credentials are missing (a `sip_trunk_uuid` for `sip`), or the provider refused the credentials or the number. `detail.message` says which | Fix the field the message names. Check the credentials in the provider's console |
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
 | `403` | The key lacks the **Phone numbers** scope | Add **Phone numbers** to the key |
-| `403` | The key's **Agent Access** doesn't reach the number, or the delete, link or unlink touches agents outside it | See [Keys limited to some agents](#keys-limited-to-some-agents) |
+| `403` | A link or unlink names an agent outside the key's **Agent Access**, or a delete would take the number from one | See [Keys limited to some agents](#keys-limited-to-some-agents) |
 | `404` | No number with this `phone_uuid` in the key's workspace, or the `phone_uuid` isn't a valid UUID. On add: the `sip_trunk_uuid` isn't a SIP trunk in your workspace. On link: `agent_uuid` isn't a voice agent in your workspace | Check the id with [List numbers](#list-numbers), or the agent with [List agents](/agents/voice-agent/api/voice-agents#list-agents). A number in another workspace is a `404` too |
 | `409` | Add: the number is already in your workspace | Nothing to do: it was added. Find it with [List numbers](#list-numbers) |
+| `409` | Add: the `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds. See [Retry safely](#retry-safely) |
 | `409` | Link: another agent already answers inbound calls on the number | Unlink it from that agent and publish that agent, or link it here as `outbound` |
-| `422` | The body is invalid | Read `detail` |
+| `422` | The body is invalid, `limit` or `offset` is out of range, or on link a [call setting](#call-settings) the number doesn't take | Read `detail` |
 | `500` | Unexpected server error. `detail.message` names the action, for example `Could not add the phone number.` | Retry; contact support if it persists |
+| `503` | Add: the `Idempotency-Key` couldn't be checked. Nothing was added | Retry, or leave the header out |
 
 ## What's Next
 
@@ -464,5 +563,6 @@ Every error has a `detail` field, but its shape depends on the error:
 - [Voice Agents](/agents/voice-agent/api/voice-agents): publish an agent so a linked number goes live
 - [Campaigns](/agents/voice-agent/api/campaigns): call a list of contacts from a number, by `phone_uuid`
 - [Outbound Call Dispatch](/agents/voice-agent/api/dispatch): place calls from a number, by `phone_number`
+- [SIP Trunks](/agents/voice-agent/api/sip-trunks): add your own carrier's trunk, then numbers on it
 - [Telephony](/agents/voice-agent/telephony/introduction): set up numbers and SIP trunks with each provider
 - [Request Logs](/agents/developer/request-logs): see what your integration sent

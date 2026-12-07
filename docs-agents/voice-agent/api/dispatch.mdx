@@ -21,7 +21,7 @@ The Outbound Call Dispatch API queues one or more outbound calls from a voice ag
 
 ## Prerequisites
 
-- A voice agent. Calls run its **published** version; to call with unpublished changes, send `"agent_version": "draft"` — see [Calling with the draft](#calling-with-the-draft).
+- A voice agent. Calls run its **published** version. To try unpublished changes on your own phone, place a [test call](#place-a-test-call); to dispatch with them, send `"agent_version": "draft"` — see [Calling with the draft](#calling-with-the-draft).
 - A number to call from: the outbound **FROM number** of the version you call (**Call Configuration → Outbound Settings**), or any active number in your workspace, sent as `source_phone_number`.
 - An [API Key](/agents/developer/api-keys) with the **Calls** scope, or the older **Voice Agent** scope. If the key uses a specific **Agent Access** list, the target `agent_id` must be on that list.
 
@@ -241,7 +241,7 @@ When a key matches a variable already defined in the agent’s Variables section
 
 ### Calling with the draft
 
-Send `"agent_version": "draft"` to test changes before you publish them. The calls run the agent's current draft — configuration, skills and variables — exactly as **Test call** in the agent builder does, and the agent doesn't need to have been published.
+To hear a change on one phone before you publish it, use a [test call](#place-a-test-call). Send `"agent_version": "draft"` to dispatch calls with the draft instead. The calls run the agent's current draft — configuration, skills and variables — exactly as **Test call** in the agent builder does, and the agent doesn't need to have been published.
 
 - `agent_overrides` apply on top of the draft, and `dynamic_variables` are checked against the draft's variables.
 - Without `source_phone_number`, the calls dial from the draft's outbound FROM number. If the draft sets none, they dial from the one active phone number linked to the agent. If there is no such number, or there are several, the request fails with `400` before anything is queued.
@@ -281,6 +281,56 @@ Calls are numbered after duplicates are removed: a call's `index` in the status 
   "status_url": "/voice/outbound/dispatch/f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a"
 }
 ```
+
+
+## Place a test call
+
+`POST /voice/outbound/test_call`
+
+Calls **one** number with the agent's current **draft**, so you can hear your changes before you publish them. It needs no publish and always runs the draft, and your published agent is untouched. It is a separate route from dispatch so a test can't reach a list of people by mistake.
+
+A test call is a real, billed call, recorded like any other. Dial a phone you can answer.
+
+### Body
+
+The body is dispatch's, with two differences:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `agent_id` | string | Yes | UUID of the voice agent. It doesn't need to have been published |
+| `destination_phonenumber` | string | Yes | **One** number in E.164. A list is a `422` |
+| `source_phone_number`, `agent_overrides`, `metadata` | | No | As on [dispatch](#create-a-dispatch). `agent_overrides` apply on top of the draft. Without `source_phone_number`, the call dials from the draft's outbound number, as in [Calling with the draft](#calling-with-the-draft) |
+| `agent_version` | | — | Not a field here. Sending it, with any value, is a `422` |
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/outbound/test_call \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: test-greeting-1" \
+  -d '{ "agent_id": "<voice-agent-uuid>", "destination_phonenumber": "+14155551234" }'
+```
+
+### Response — `202 Accepted`
+
+[Dispatch's response](#response--202-accepted), plus `agent_version`:
+
+```json
+{
+  "dispatch_id": "f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a",
+  "accepted": 1,
+  "duplicates_removed": 0,
+  "ignored_overrides": [],
+  "ignored_fields": [],
+  "ignored_variables": [],
+  "calls": [ { "index": 0, "phone_number": "+14155551234" } ],
+  "status_url": "/voice/outbound/dispatch/f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a",
+  "agent_version": "draft"
+}
+```
+
+- Follow the call with [Get batch status](#get-batch-status) and stop it with [Cancel calls](#cancel-calls), as for a dispatch.
+- **A test call never waits for a slot.** It takes one of the workspace's concurrent calls, shared with dispatch, before the `202`. When none is free it's a `429` with `Retry-After`, and nothing was placed.
+- [`Idempotency-Key`](#idempotency) works as on dispatch. One key can't be used on both routes.
 
 
 ## Get batch status
@@ -464,7 +514,7 @@ Fields dispatch ignores, and the formatting of the numbers, don't make a body di
 |---|---|---|
 | Numbers per request | **500** | Counted after duplicates are removed. Requests exceeding this fail with `400`. |
 | `metadata` size | **8 KB** | As JSON. Larger requests fail with `422`. |
-| Concurrent calls | **3** per workspace | Shared with outbound test calls placed from the app. A call holds its slot until it ends; beyond this, calls stay `queued`. |
+| Concurrent calls | **3** per workspace | Shared with [test calls](#place-a-test-call) and outbound test calls placed from the app. A call holds its slot until it ends; beyond this, calls stay `queued`. |
 | Wait for a free slot | **5 minutes** | Per call, from when the batch is accepted (or from its retry). A call still waiting then fails with `QUEUE_QUEUE_TIMEOUT`. |
 | Calls waiting for a slot | **500** per workspace | Beyond this, a call fails at once with `QUEUE_QUEUE_FULL`. |
 | Attempts per call | **3** | In total, so up to 2 retries, a few seconds apart. Only for retriable failures (see below). |
@@ -481,6 +531,7 @@ Concurrent calls (the **Public API** share), queue size and queue timeout are wo
 Every error body is `{"detail": ...}`. `detail` is a string, except:
 
 - `idempotency_key_reused` (`422`) and `nothing_to_cancel` (`409`): an object with `error` and `message` — plus `calls` for the cancel.
+- A test call's `429` and `503`: an object with `message` and `decision`.
 - Other `422`s: an array with one entry per problem, each naming the field (`loc`) and the reason (`msg`).
 
 | HTTP status | Cause | Fix |
@@ -497,7 +548,10 @@ Every error body is `{"detail": ...}`. `detail` is a string, except:
 | `409` | A request with this `Idempotency-Key` is still being accepted | Retry after `Retry-After` seconds — see [Idempotency](#idempotency) |
 | `409` | Cancel found nothing to cancel — every call had dialed or ended | End a live call with `end_call` through [live call control](./live-control.mdx) |
 | `422` | A number that isn't valid E.164, an empty number list, `metadata` larger than 8 KB, an `agent_version` other than `published` or `draft`, or an `Idempotency-Key` longer than 255 characters | Fix the field named in `detail` |
-| `422` | `idempotency_key_reused` — this `Idempotency-Key` was already used with a different body | Use a new key for a new request |
+| `422` | `idempotency_key_reused` — this `Idempotency-Key` was already used with a different body, or on the other route (dispatch or test call) | Use a new key for a new request |
+| `422` | A test call with a list of numbers, or with `agent_version` | Send one number as a string. For the published version, use dispatch |
+| `429` | A test call when every concurrent call of the workspace is in use. Nothing was placed | Retry after `Retry-After` seconds |
+| `503` | A test call when the free calls couldn't be checked. Nothing was placed | Retry |
 | `422` | Cancel body has an unknown field, or an empty / non-list `indexes` | Send `{"indexes": [..]}`, or no body to cancel all |
 
 ### Per-call error codes

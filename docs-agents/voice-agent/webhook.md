@@ -33,8 +33,8 @@ A common use of this is pointing the Pre-Webhook URL at a knowledge base or CRM 
 
 | Field | Description |
 |-------|-------------|
-| **URL (GET)** | The endpoint the platform calls when the call is initiated, to fetch context before the agent starts speaking. |
-| **Query Params** | Key-value pairs appended to the URL as query parameters, used to pass identifiers (e.g. caller ID, phone number) to your endpoint. |
+| **URL (GET)** | The endpoint the platform calls when the call is initiated, to fetch context before the agent starts speaking. A query string in it (`?plan=gold`) moves to **Query Params**: at once when you paste the URL, or when you leave the field after typing it. |
+| **Query Params** | Key-value pairs appended to the URL as query parameters, used to pass identifiers (e.g. caller ID, phone number) to your endpoint. A parameter moved from the URL replaces one of the same name. |
 | **Headers** | Key-value pairs sent as HTTP headers with the request, typically used for authentication or content-type. |
 | **Timeout (ms)** | The maximum time the platform waits for a response before giving up on the request. |
 | **Retry Attempts** | The number of times the platform retries the request if it fails or times out. |
