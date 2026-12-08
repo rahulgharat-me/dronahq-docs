@@ -14,18 +14,19 @@ Knowledge bases belong to the workspace and are used by chat agents and voice ag
 - Keep an agent's knowledge in step with your own content: push an FAQ, a policy page or a product sheet whenever it changes.
 - Upload documents from your system without opening DronaHQ, and check when they are ready.
 - Create a knowledge base per customer or product line, and delete it when you're done.
+- Check what an agent would find for a question before you attach a knowledge base, and try the retrieval settings you mean to give it.
 
 This API doesn't cover everything the screen does:
 
 - **Website** and **Google Drive** sources can't be added or removed. They still show in [List sources](#list-sources).
 - A knowledge base can't be renamed or changed once it is created.
-- Knowledge bases are attached to agents in the builder, in the agent's **Knowledge Base** section. This API doesn't attach or detach them. The [Voice Agents API](/agents/voice-agent/api/voice-agents) can copy a voice agent's `knowledge_base` section from another agent in the same workspace.
+- This API doesn't attach knowledge bases to agents. Attach one to a voice agent with [`add_knowledge_bases`](/agents/voice-agent/api/voice-agents#attach-or-detach-one-knowledge-base-or-structured-output) in the Voice Agents API, or to any agent in the builder, in its **Knowledge Base** section.
 
 ## Prerequisites
 
 - An [API Key](/agents/developer/api-keys) with the **Knowledge bases** scope.
 - The older **Voice Agent** and **Agent Creator** scopes don't give access to this API. To use an older key, edit it under **Developer → API Keys** and add the **Knowledge bases** scope.
-- The key's **Agent Access** decides which knowledge bases it reaches. See [Keys limited to some agents](#keys-limited-to-some-agents).
+- A key with the scope reaches every knowledge base in the workspace. Its **Agent Access** limits only what it may delete. See [Keys limited to some agents](#keys-limited-to-some-agents).
 
 ## Authentication
 
@@ -53,6 +54,7 @@ These endpoints are served at the **root** of your DronaHQ host: `https://<your-
 |---|---|---|
 | `GET` | `/knowledge_bases` | [List knowledge bases](#list-knowledge-bases) |
 | `GET` | `/knowledge_bases/{name}` | [Get a knowledge base](#get-a-knowledge-base) |
+| `POST` | `/knowledge_bases/{name}/search` | [Search a knowledge base](#search-a-knowledge-base) |
 | `GET` | `/knowledge_bases/embedding_models` | [List embedding models](#list-embedding-models) |
 | `POST` | `/knowledge_bases` | [Create a knowledge base](#create-a-knowledge-base) |
 | `DELETE` | `/knowledge_bases/{name}` | [Delete a knowledge base](#delete-a-knowledge-base) |
@@ -72,17 +74,18 @@ A knowledge base is identified by its **name**, which you choose when you create
 
 ## Keys limited to some agents
 
-A knowledge base belongs to the workspace, not to one agent, so a key set to **All Agents** reaches every knowledge base. A key limited to **specific agents** reaches what its agents use:
+A knowledge base belongs to the workspace, not to one agent, so every key with the **Knowledge bases** scope reaches every knowledge base. For a key limited to **specific agents**, one rule is left:
 
 | The key | Which knowledge bases |
 |---|---|
-| Sees, and adds or removes sources in | Knowledge bases attached to one of its agents, and knowledge bases attached to no agent. One attached only to other agents is left out of the list, and a request for it fails with `403` |
-| Creates | Any knowledge base. A new one is attached to no agent |
-| Deletes | A knowledge base whose agents are all on its list. Otherwise it's a `403`, because deleting it would take it away from them |
+| Sees, searches, creates, and adds or removes sources in | Any |
+| Deletes | A knowledge base whose agents are all on its list. Otherwise it's a `403` that says how many other agents use it, because deleting it would take it away from them |
 
-Every agent that uses a knowledge base counts, chat or voice, whether it's attached in the agent's draft or in its published version.
+Every agent that uses a knowledge base counts, chat or voice, whether it's attached in the agent's draft or in its published version. An agent that has been deleted doesn't count.
 
-The same key can't widen this through the [Voice Agents API](/agents/voice-agent/api/voice-agents) either: attaching a knowledge base that only other agents use to one of its own agents is refused with `422`.
+Adding or removing a source changes what every attached agent finds, including agents outside the key's list.
+
+With this scope, the key may also attach any knowledge base to its own agents, through the [Voice Agents API](/agents/voice-agent/api/voice-agents). Without it, a key limited to some agents can't attach one that only other agents use: that's a `422`.
 
 ---
 
@@ -90,7 +93,7 @@ The same key can't widen this through the [Voice Agents API](/agents/voice-agent
 
 `GET /knowledge_bases`
 
-Returns the knowledge bases the key can see.
+Returns the workspace's knowledge bases, newest first.
 
 ### Query parameters
 
@@ -98,6 +101,8 @@ Returns the knowledge bases the key can see.
 |---|---|---|---|
 | `limit` | integer | `100` | How many to return, from 1 to 1000 |
 | `offset` | integer | `0` | How many to skip |
+
+While `has_more` is `true`, ask again with `offset` raised by `limit`.
 
 ```bash
 curl "https://<your-dronahq-host>/knowledge_bases?limit=20" \
@@ -112,15 +117,8 @@ curl "https://<your-dronahq-host>/knowledge_bases?limit=20" \
   "total_count": 2,
   "limit": 20,
   "offset": 0,
+  "has_more": false,
   "knowledge_bases": [
-    {
-      "name": "support_faq",
-      "embedding_model": "text-embedding-3-small",
-      "source_count": 12,
-      "size": 48213,
-      "created_at": "2026-11-03T09:14:52.481207+00:00",
-      "updated_at": "2026-11-16T17:02:11.904532+00:00"
-    },
     {
       "name": "pricing-2026",
       "embedding_model": "text-embedding-3-small",
@@ -128,6 +126,14 @@ curl "https://<your-dronahq-host>/knowledge_bases?limit=20" \
       "size": 0,
       "created_at": "2026-11-17T08:40:03.119845+00:00",
       "updated_at": "2026-11-17T08:40:03.119845+00:00"
+    },
+    {
+      "name": "support_faq",
+      "embedding_model": "text-embedding-3-small",
+      "source_count": 12,
+      "size": 48213,
+      "created_at": "2026-11-03T09:14:52.481207+00:00",
+      "updated_at": "2026-11-16T17:02:11.904532+00:00"
     }
   ]
 }
@@ -135,7 +141,8 @@ curl "https://<your-dronahq-host>/knowledge_bases?limit=20" \
 
 | Field | Description |
 |---|---|
-| `total_count` | How many knowledge bases the key can see, across all pages |
+| `total_count` | How many knowledge bases there are, across all pages |
+| `has_more` | `true` when there are more after this page |
 | `name` | The knowledge base's name, which is also its id |
 | `embedding_model` | The model every source in it is embedded with |
 | `source_count` | How many sources it holds |
@@ -174,6 +181,79 @@ curl https://<your-dronahq-host>/knowledge_bases/support_faq \
 ```
 
 A name that isn't a knowledge base in the key's workspace is a `404`, and so is a name with characters a knowledge base name can't have.
+
+---
+
+## Search a knowledge base
+
+`POST /knowledge_bases/{name}/search`
+
+Returns what an agent's knowledge base lookup would find for a question, best first. Use it before you attach a knowledge base, to see what callers will get, and to try the retrieval settings you mean to give the agent.
+
+The search runs as a lookup in a call does: the question is embedded with the knowledge base's model, the closest chunks are taken, and they are reranked. So it **spends AI credits** as a lookup does, for the embedding and, when anything is found, the rerank. With no credits left it is refused with `402`, as adding a source is.
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `query` | string | Yes | What a caller might ask, up to 2000 characters |
+| `top_k_results` | integer | No | How many results, 1 to 50. Default `7` |
+| `score_threshold` | number | No | From 0 to 1. Chunks with a lower `similarity` are left out. Default `0.3` |
+| `retrieval_type` | string | No | `basic` (default), `mmr` or `hyde`, run as the agent runs them |
+
+`top_k_results`, `score_threshold` and `retrieval_type` are the settings a voice agent keeps in `config.knowledge_base.config`, with the same defaults. An unknown field is **rejected** with `422`.
+
+### Example request
+
+```bash
+curl -X POST https://<your-dronahq-host>/knowledge_bases/support_faq/search \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "Can I still get a refund after two weeks?",
+    "top_k_results": 3
+  }'
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "knowledge_base": "support_faq",
+  "query": "Can I still get a refund after two weeks?",
+  "settings": { "top_k_results": 3, "score_threshold": 0.3, "retrieval_type": "basic" },
+  "reranked": true,
+  "results": [
+    {
+      "text": "Orders can be refunded within 30 days of delivery.",
+      "relevance": 0.93,
+      "similarity": 0.71,
+      "source": { "type": "text", "name": "Refund policy" },
+      "chunk_index": 0
+    },
+    {
+      "text": "Refunds go back to the original payment method within 5 working days.",
+      "relevance": 0.48,
+      "similarity": 0.56,
+      "source": { "type": "file", "name": "handbook.pdf" },
+      "chunk_index": 12
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `settings` | The settings the search ran with, defaults filled in |
+| `reranked` | `true` when the results were reranked. When the rerank can't run they come back in `similarity` order, as they would on a call |
+| `text` | The chunk the agent would read |
+| `relevance` | How well the chunk answers the question, from the rerank. It orders the results. `null` when `reranked` is `false` |
+| `similarity` | How close the chunk is to the question. `score_threshold` filters on it |
+| `source` | Where the chunk came from: its `type` and its `name`, as [List sources](#list-sources) names it. A website chunk also has the page's `url` |
+| `chunk_index` | Which chunk of that source it is |
+
+An empty `results` means nothing passed `score_threshold`: lower it, or add a source that answers the question.
 
 ---
 
@@ -271,6 +351,21 @@ curl -X POST https://<your-dronahq-host>/knowledge_bases \
 
 A name that is already taken in your workspace is a `409`, and the existing knowledge base is left as it was. A model that isn't in [List embedding models](#list-embedding-models) is a `400`.
 
+### Retry safely
+
+If a create times out, a plain retry gets a `409` for the name, which doesn't tell you whether your first request made it. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one create, and retry with the same key: you get the first `201` back.
+
+```
+Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60
+```
+
+- **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
+- **The first request failed:** the key is free again, so the retry runs.
+- The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
+- Adding sources takes no key: a repeated title or file name is already refused with `409`.
+
 ---
 
 ## Delete a knowledge base
@@ -279,7 +374,8 @@ A name that is already taken in your workspace is a `409`, and the existing know
 
 Deletes the knowledge base and every source in it **permanently**, as **Delete** does in the app.
 
-- **Detach it first.** Delete doesn't change the agents that use it: they keep naming a knowledge base that no longer exists. Remove it from those agents in the builder.
+- **Detach it first.** Delete doesn't change the agents that use it: they keep naming a knowledge base that no longer exists. Remove it from voice agents with [`remove_knowledge_bases`](/agents/voice-agent/api/voice-agents#attach-or-detach-one-knowledge-base-or-structured-output), or from any agent in the builder.
+- **Other agents.** A key limited to some agents can't delete one that an agent outside its list uses. See [Keys limited to some agents](#keys-limited-to-some-agents).
 
 ```bash
 curl -X DELETE https://<your-dronahq-host>/knowledge_bases/pricing-2026 \
@@ -314,7 +410,7 @@ Returns the knowledge base's sources, of every type, including website and Googl
 | `limit` | integer | `100` | How many to return, 1–1000 |
 | `offset` | integer | `0` | How many to skip |
 
-`total_count` counts every source that matches `source_type`, so keep raising `offset` by `limit` until it reaches `total_count`.
+`total_count` counts every source that matches `source_type`. While `has_more` is `true`, ask again with `offset` raised by `limit`.
 
 ```bash
 curl "https://<your-dronahq-host>/knowledge_bases/support_faq/sources?source_type=file&limit=100&offset=0" \
@@ -330,6 +426,7 @@ curl "https://<your-dronahq-host>/knowledge_bases/support_faq/sources?source_typ
   "total_count": 2,
   "limit": 100,
   "offset": 0,
+  "has_more": false,
   "sources": [
     {
       "type": "file",
@@ -548,7 +645,7 @@ Every error has a `detail` field, but its shape depends on the error:
 
 | `detail` is | When |
 |---|---|
-| A string, for example `"Knowledge base not found."` | `401` and `403` from the key or its Agent Access, `404`, `409` for a taken name or a duplicate text or Q&A source, `400` from the request's content, and `401` / `402` from the credit check |
+| A string, for example `"Knowledge base not found."` | `401` and `403` from the key or its Agent Access, `404`, `409` for a taken name or a duplicate text or Q&A source, `400`, `409` and `503` from the `Idempotency-Key`, `400` from the request's content, and `401` / `402` from the credit check |
 | An object with a `message` | `500`, and an upload with no file accepted (`409` or `500`), which also has `failed` |
 | An array of errors | A body or form that fails validation (`422`) |
 
@@ -568,11 +665,12 @@ Every error has a `detail` field, but its shape depends on the error:
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
 | `401`, `402` | Create, add and upload only: your workspace can't use this service, or its credit balance is exhausted. `detail` says which | Check your plan and credit balance |
 | `403` | The key lacks the **Knowledge bases** scope | Add **Knowledge bases** to the key |
-| `403` | The key's **Agent Access** doesn't reach the knowledge base, or the delete would take it from agents outside it | See [Keys limited to some agents](#keys-limited-to-some-agents) |
+| `403` | The delete would take the knowledge base from agents outside the key's **Agent Access** | See [Keys limited to some agents](#keys-limited-to-some-agents) |
 | `404` | No knowledge base with this name in the key's workspace, or the name has characters a name can't have. Knowledge bases built by Data Agents aren't reachable through this API and are a `404` too. On a source delete: no such source | Check the name with [List knowledge bases](#list-knowledge-bases) or [List sources](#list-sources) |
-| `409` | Create: the name is taken. Text and Q&A: the title is already used by a source of that type. Upload: every file was already in the knowledge base | Use another name, or delete the existing one first |
+| `409` | Create: the name is taken, or the `Idempotency-Key` was used for a different request or its first request is still running. Text and Q&A: the title is already used by a source of that type. Upload: every file was already in the knowledge base | Use another name, or delete the existing one first |
 | `422` | The body or form is invalid: an unknown or missing field, a name with other characters or the reserved name `embedding_models`, `chunk_size` outside 100–8000, `chunk_overlap` not smaller than `chunk_size` (2500 when you leave `chunk_size` out), or an uploaded file name with `/`, `\` or `:` | Read `detail` |
 | `500` | Unexpected server error. `detail.message` names the action, for example `Could not add the text source.` | Retry; contact support if it persists |
+| `503` | Create: the `Idempotency-Key` couldn't be checked. Nothing was created | Retry, or leave the header out |
 
 ## What's Next
 

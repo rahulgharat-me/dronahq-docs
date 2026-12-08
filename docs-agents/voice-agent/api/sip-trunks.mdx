@@ -1,0 +1,294 @@
+---
+sidebar_position: 7.5
+title: "SIP Trunks"
+---
+
+# SIP Trunks API
+
+The SIP Trunks API lists, adds, changes and deletes the **SIP trunks** in your workspace from your own system. A SIP trunk is your own carrier: its host, its transport and the user name and password calls sign in with. It does what the **SIP Trunking** screen does: a trunk you add here appears there, and the other way round.
+
+A trunk on its own places no calls. Calls go out through it from the numbers you add on it, with the [Phone Numbers API](/agents/voice-agent/api/phone-numbers#add-a-number) (`provider` `sip`, and the trunk's `sip_trunk_uuid` in `auth_config`), or on the **Phone Numbers** screen.
+
+## When to Use This
+
+- Set up your carrier's trunk without opening DronaHQ, then add its numbers with the Phone Numbers API.
+- Move a trunk to your carrier's new host, or change its password, when the carrier asks you to.
+- Delete a trunk you no longer use.
+
+## Prerequisites
+
+- An [API Key](/agents/developer/api-keys) with the **Phone numbers** scope. SIP trunks share it with phone numbers.
+- A key with the scope reaches every trunk in the workspace, whatever its **Agent Access** says: a trunk belongs to the workspace, not to an agent.
+- Your carrier's SIP details. Where to find them is in the [SIP trunk guides](/agents/voice-agent/telephony/sip-trunks/introduction).
+
+## Authentication
+
+Every request must include your key, in the **`api-key`** header or as a Bearer token. See [API Keys](/agents/developer/api-keys) for how to create one. The examples on this page use `api-key`.
+
+```
+api-key: sk_<your-secret>
+```
+
+Every request made with one of your keys is recorded in [Request Logs](/agents/developer/request-logs), including the failures.
+
+:::note Base path
+These endpoints are served at the **root** of your DronaHQ host: `https://<your-dronahq-host>/voice/sip_trunks`. There is no `/api/v1` prefix, and the path uses an underscore.
+:::
+
+## Endpoints
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/voice/sip_trunks` | [List trunks](#list-trunks) |
+| `GET` | `/voice/sip_trunks/{sip_trunk_uuid}` | [Get a trunk](#get-a-trunk) |
+| `POST` | `/voice/sip_trunks` | [Add a trunk](#add-a-trunk) |
+| `PATCH` | `/voice/sip_trunks/{sip_trunk_uuid}` | [Change a trunk](#change-a-trunk) |
+| `DELETE` | `/voice/sip_trunks/{sip_trunk_uuid}` | [Delete a trunk](#delete-a-trunk) |
+
+---
+
+## List trunks
+
+`GET /voice/sip_trunks`
+
+Returns the workspace's trunks, most recently added first, a page at a time.
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `100` | How many to return, from 1 to 500 |
+| `offset` | integer | `0` | How many to skip |
+
+While `has_more` is `true`, ask again with `offset` raised by `limit`.
+
+```bash
+curl "https://<your-dronahq-host>/voice/sip_trunks?limit=100&offset=0" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "count": 1,
+  "has_more": false,
+  "sip_trunks": [
+    {
+      "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45",
+      "label": "Production Twilio trunk",
+      "sip_gateway_host": "acme.pstn.twilio.com",
+      "sip_gateway_port": 5061,
+      "sip_transport": "tls",
+      "auth_username": "acme-sip",
+      "phone_number_count": 1,
+      "phone_numbers": ["+14155550100"],
+      "created_at": "2026-11-20T09:30:00+00:00",
+      "updated_at": "2026-11-21T10:00:00+00:00"
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `sip_trunk_uuid` | The trunk's id. The Phone Numbers API takes it in `auth_config` |
+| `label` | The trunk's name, unique in the workspace |
+| `sip_gateway_host`, `sip_gateway_port`, `sip_transport` | Where calls are sent, and how: `udp`, `tcp` or `tls` |
+| `auth_username` | The user name calls sign in with |
+| `phone_number_count` | How many of your numbers use the trunk. A trunk can't be deleted while it isn't `0` |
+| `phone_numbers` | The numbers added on the trunk, which calls can show as the caller |
+| `created_at`, `updated_at` | When the trunk was added and last changed, in UTC |
+
+The password is stored encrypted and is never returned.
+
+---
+
+## Get a trunk
+
+`GET /voice/sip_trunks/{sip_trunk_uuid}`
+
+Returns one trunk, in the same shape as an item of [List trunks](#list-trunks).
+
+```bash
+curl https://<your-dronahq-host>/voice/sip_trunks/9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45 \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{ "status": "success", "sip_trunk": { "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45", "label": "Production Twilio trunk", "…": "…" } }
+```
+
+A trunk that isn't in the key's workspace is a `404`, and so is a `sip_trunk_uuid` that isn't a valid UUID.
+
+---
+
+## Add a trunk
+
+`POST /voice/sip_trunks`
+
+Adds your carrier's trunk, as **Add SIP trunk** does in the app.
+
+Nothing is dialled or checked with your carrier yet. The trunk is set up for calls when the first number is added on it, so a wrong host or password shows up then, or on the first call.
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `label` | string | Yes | A name for the trunk, unique in the workspace. Up to 128 characters |
+| `sip_gateway_host` | string | Yes | Your carrier's SIP host name or IPv4 address, for example `acme.pstn.twilio.com`. Leave out `sip:` and the port |
+| `sip_gateway_port` | integer | No | From 1 to 65535. Default `5060`, or `5061` with `tls`. With `tls`, `5060` becomes `5061` |
+| `sip_transport` | string | No | `udp` (default), `tcp` or `tls`. Twilio secure trunks need `tls` |
+| `auth_username` | string | Yes | The trunk's SIP user name. Up to 255 characters |
+| `auth_password` | string | Yes | The trunk's SIP password. Up to 512 characters. Stored encrypted, never returned |
+
+An unknown field is **rejected** with `422`.
+
+The host must be on the public internet, because calls are sent there. A host that is, or whose name resolves to, a private, loopback or link-local address is refused with `422`. A name that doesn't resolve yet is accepted.
+
+### Example request
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/sip_trunks \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2b6f0d1e-8c4a-4f37-9a55-3e1d7c0b9f24" \
+  -d '{
+    "label": "Production Twilio trunk",
+    "sip_gateway_host": "acme.pstn.twilio.com",
+    "sip_transport": "tls",
+    "auth_username": "acme-sip",
+    "auth_password": "<your-sip-password>"
+  }'
+```
+
+### Response — `201 Created`
+
+```json
+{
+  "status": "success",
+  "sip_trunk": {
+    "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45",
+    "label": "Production Twilio trunk",
+    "sip_gateway_host": "acme.pstn.twilio.com",
+    "sip_gateway_port": 5061,
+    "sip_transport": "tls",
+    "auth_username": "acme-sip",
+    "phone_number_count": 0,
+    "phone_numbers": [],
+    "created_at": "2026-11-20T09:30:00+00:00",
+    "updated_at": "2026-11-20T09:30:00+00:00"
+  }
+}
+```
+
+Save `sip_trunk_uuid`, then [add a number](/agents/voice-agent/api/phone-numbers#add-a-number) on the trunk:
+
+```json
+{ "provider": "sip", "phone_number": "+14155550100", "auth_config": { "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45" } }
+```
+
+A label already used by another trunk in the workspace is a `409`.
+
+### Retry safely
+
+Send an **`Idempotency-Key`** header with a unique value, as in the example. A retry with the same key and the same request gets the first response back, and the trunk is added once. It works as it does for [phone numbers](/agents/voice-agent/api/phone-numbers#retry-safely). The password isn't compared or kept: the same request with another password counts as the same request.
+
+---
+
+## Change a trunk
+
+`PATCH /voice/sip_trunks/{sip_trunk_uuid}`
+
+Changes the fields you send and keeps the rest. It takes the same fields as [Add a trunk](#add-a-trunk), each one optional. `null` is accepted for `sip_gateway_port` only, and puts back its default.
+
+- **When numbers use the trunk**, the change reaches the telephony service first and is saved only once it is taken. If it isn't taken, nothing is saved and the trunk keeps working as before, so you can send the same request again: a `422` means the settings were refused, a `502` or `503` that the service couldn't be reached.
+- **When no number uses the trunk yet**, the change is saved and `synced` is `false`. It is used when the first number is added.
+- **Moving to another host needs the password again**, in the same request. Otherwise the saved password would be sent to the new host. Without it, the request is a `422`. The same host in other letter case isn't a move.
+- A new host must be on the public internet, as on add.
+
+### Example request
+
+```bash
+curl -X PATCH https://<your-dronahq-host>/voice/sip_trunks/9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45 \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{ "sip_gateway_host": "acme-backup.pstn.twilio.com", "auth_password": "<your-sip-password>" }'
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "changed": ["sip_gateway_host", "auth_password"],
+  "synced": true,
+  "sip_trunk": {
+    "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45",
+    "sip_gateway_host": "acme-backup.pstn.twilio.com",
+    "…": "…"
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `changed` | The fields this request changed. Empty when everything sent was already that, and then nothing is saved. `auth_password` is listed whenever one is sent |
+| `synced` | `true` when the telephony service took the change; `false` when no number uses the trunk yet |
+| `sip_trunk` | The trunk now, in the shape of an item of [List trunks](#list-trunks) |
+
+---
+
+## Delete a trunk
+
+`DELETE /voice/sip_trunks/{sip_trunk_uuid}`
+
+Deletes the trunk **permanently**, as **Delete** does in the app. A trunk that numbers use can't be deleted: it is a `409` until you [delete those numbers](/agents/voice-agent/api/phone-numbers#delete-a-number).
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/sip_trunks/9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45 \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "message": "SIP trunk deleted successfully",
+  "sip_trunk_uuid": "9f3c2a71-5d4e-4b8a-a6c1-0e7b3d9f2c45"
+}
+```
+
+A second delete of the same trunk returns `404`.
+
+---
+
+## Errors
+
+Every error has a `detail` field, as on the [Phone Numbers API](/agents/voice-agent/api/phone-numbers#error-shapes): a string for `401` and `403` from the key and for the `Idempotency-Key`'s `400`, `409` and `503`; an array of errors for a body that fails validation (`422`: an unknown field, a missing field, a host that isn't a host name or IPv4 address, a value out of range); and an object with a `message` for the rest.
+
+```json
+{ "detail": { "message": "sip_gateway_host: send auth_password again to move the trunk to another host, or the saved password would be sent to the new one." } }
+```
+
+| HTTP status | Cause | Fix |
+|---|---|---|
+| `400` | Add only: the `Idempotency-Key` is empty or over 255 characters | Send a key of 1 to 255 characters |
+| `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys** |
+| `403` | The key lacks the **Phone numbers** scope | Add **Phone numbers** to the key |
+| `404` | No trunk with this `sip_trunk_uuid` in the key's workspace, or it isn't a valid UUID | Check the id with [List trunks](#list-trunks) |
+| `409` | Add or change: another trunk has this `label`. Delete: numbers use the trunk. Add: the `Idempotency-Key` was used for a different request, or its first request is still running | Pick another label, delete the numbers first, or see [Retry safely](#retry-safely) |
+| `422` | The body is invalid; the host isn't on the public internet; a move to another host without `auth_password`; or the telephony service refused the change. Nothing was saved | Read `detail` |
+| `500` | Unexpected server error. `detail.message` names the action, for example `Could not update the SIP trunk.` | Retry; contact support if it persists |
+| `502` | Change: the telephony service didn't take the change. Nothing was saved | Send the same request again |
+| `503` | Change: telephony isn't available. Add: the `Idempotency-Key` couldn't be checked. Nothing was saved | Retry, or for add leave the header out |
+
+## What's Next
+
+- [Phone Numbers](/agents/voice-agent/api/phone-numbers): add a number on a trunk, and link it to an agent
+- [SIP trunks](/agents/voice-agent/telephony/sip-trunks/introduction): your carrier's settings, step by step
+- [Request Logs](/agents/developer/request-logs): see what your integration sent

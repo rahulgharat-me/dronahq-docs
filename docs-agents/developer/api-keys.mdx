@@ -46,10 +46,11 @@ When you generate a key:
 | **Voice agents** | Create, read, update and delete voice agents with the [Voice Agents API](/agents/voice-agent/api/voice-agents), and list the LLM models and voices they can use |
 | **Calls** | Place calls with [Outbound Call Dispatch](/agents/voice-agent/api/dispatch), and read them with the [Call Data API](/agents/voice-agent/api/calls) |
 | **Campaigns** | Create, change, control and read campaigns and their attempts with the [Campaign API](/agents/voice-agent/api/campaigns) |
-| **Phone numbers** | Add, read, delete and unlink numbers with the [Phone Numbers API](/agents/voice-agent/api/phone-numbers) |
+| **Phone numbers** | Add, read, link, unlink and delete numbers with the [Phone Numbers API](/agents/voice-agent/api/phone-numbers) |
 | **Knowledge bases** | Create, read and delete knowledge bases, and add or remove their sources, with the [Knowledge Bases API](/agents/developer/knowledge-bases) |
 | **Structured outputs** | Create, read, change, copy, test and delete structured outputs, and read the library, with the [Structured Outputs API](/agents/developer/structured-outputs) |
 | **Voice providers** | Read the voice and transcriber providers and their models, and save, switch or delete the workspace's own key for each, with the [Voice Providers API](/agents/voice-agent/api/voice-providers) |
+| **LLM providers** | Read the language-model providers and their models, and save, switch or delete the workspace's own key for each, with the [LLM Providers API](/agents/voice-agent/api/llm-providers). Chat agents, knowledge bases and the agent builder use these keys too |
 
 - A scope reaches only its own API. **Calls** gives nothing on campaigns or voice agents, for example.
 - In API responses and error messages, a scope is named by its ID and the access a route needs: `calls:read` for a `GET`, `calls:write` for the rest. The **Calls** scope gives both.
@@ -62,12 +63,13 @@ Keys created before these scopes may have **Voice Agent** or **Agent Creator**. 
 - **Voice Agent** gives **Calls** and **Campaigns**.
 - **Agent Creator** gives **Voice agents**.
 
-Neither gives **Phone numbers**, **Knowledge bases**, **Structured outputs** or **Voice providers**. A new key can't be given a legacy scope. On an existing key it shows as **Voice Agent (legacy)** or **Agent Creator (legacy)**, and you can remove it when you **Edit** the key, but not add it back.
+Neither gives **Phone numbers**, **Knowledge bases**, **Structured outputs**, **Voice providers** or **LLM providers**. A new key can't be given a legacy scope. On an existing key it shows as **Voice Agent (legacy)** or **Agent Creator (legacy)**, and you can remove it when you **Edit** the key, but not add it back.
 :::
 
 #### Agent Access
 - **All Agents** (default) — the key can target every agent under the selected scopes.
-- Or pick a specific subset of agents. The key will be denied access to anything outside that list. The list must name at least one agent, and it applies to every scope on the key.
+- Or pick a specific subset of agents. The key can act on those agents only, and on their calls and campaigns: anything on another agent is a `403`. The list must name at least one agent, and it applies to every scope on the key.
+- **Phone numbers, knowledge bases, structured outputs and provider keys belong to the workspace**, so the list doesn't limit them. A key with the scope reaches all of them, also the ones that only other agents use. The list still decides which agents the key may link or attach them to, and the key can't delete one that an agent outside its list still uses. It can't delete an LLM provider key at all, since chat agents and knowledge bases use those too.
 - An agent the key creates with the [Voice Agents API](/agents/voice-agent/api/voice-agents) is added to that key's list, so the key can keep managing what it builds. If the key also has **Calls**, it can place calls with the new agent too.
 - Deleting a voice agent removes it from every key's list. A key whose list ends up empty can't reach any agent, so it is **disabled**. To use it again, **Edit** its Agent Access, then turn **Enabled** back on.
 
@@ -129,7 +131,7 @@ Every API that takes a key answers an auth failure the same way:
 | HTTP status | Meaning |
 |---|---|
 | `401` | The key is missing, unknown, disabled or expired |
-| `403` | The key is valid, but it lacks the scope the API needs, or the agent isn't on its **Agent Access** list |
+| `403` | The key is valid, but it lacks the scope the API needs, the agent isn't on its **Agent Access** list, or a delete would take something from an agent outside the list. `detail` says which, and where to change it |
 
 `detail` is a message string, such as `"This API key is disabled."`. A request whose key is missing or unknown can't be tied to your workspace, so it doesn't appear in [Request Logs](/agents/developer/request-logs).
 

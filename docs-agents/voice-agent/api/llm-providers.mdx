@@ -1,0 +1,325 @@
+---
+sidebar_position: 9
+title: "LLM Providers"
+---
+
+# LLM Providers API
+
+The LLM Providers API lists the **language-model providers** your voice agents can run, with their models, and manages **your workspace's own key** for each one. It does what the **Models** screen does: a key you save here appears there, and the other way round.
+
+:::caution The key is the workspace's
+A key saved here isn't only for voice agents. Chat agents, knowledge-base embeddings and memory, structured outputs, evals and the agent builder's copilot use it too, wherever they use that provider. A change reaches them within a minute. Every provider's [detail](#get-a-provider) says so in `also_used_by`.
+:::
+
+## When to Use This
+
+- Check, before you build or call an agent, that its LLM provider has a key: `key_source` says which key a call would use.
+- See a provider's models, the values for `config.llm.model`.
+- Bring your own LLM key (Enterprise plans), rotate it, switch it off, or remove it.
+
+To pick an LLM for an agent, you can also use [List LLM models](/agents/voice-agent/api/voice-agents#list-llm-models) in the Voice Agents API, which lists every provider's models in one call. Text-to-speech and speech-to-text keys are in the [Voice Providers API](/agents/voice-agent/api/voice-providers).
+
+## Prerequisites
+
+- An [API Key](/agents/developer/api-keys) with the **LLM providers** scope. No other scope gives access to this API, the older **Voice Agent** and **Agent Creator** scopes included.
+- Any key with the scope can save a key or switch it on, also a key limited to some agents. Switching a key off and deleting it have one more rule: see [Delete a key](#delete-a-key).
+- Saving a key needs a plan that uses your own keys. On a plan that uses the platform's keys, calls never use yours, so Save key is refused with `403`.
+
+## Authentication
+
+Every request must include your key, in the **`api-key`** header or as a Bearer token. See [API Keys](/agents/developer/api-keys) for how to create one. The examples on this page use `api-key`.
+
+```
+api-key: sk_<your-secret>
+```
+
+Every request made with one of your keys is recorded in [Request Logs](/agents/developer/request-logs), including the failures.
+
+:::note Base path
+These endpoints are served at the **root** of your DronaHQ host: `https://<your-dronahq-host>/voice/llm_providers`. There is no `/api/v1` prefix.
+:::
+
+## Endpoints
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/voice/llm_providers` | [List providers](#list-providers) |
+| `GET` | `/voice/llm_providers/{provider}` | [Get a provider](#get-a-provider), with its models and your saved key |
+| `PUT` | `/voice/llm_providers/{provider}/credentials` | [Save a key](#save-a-key) |
+| `PATCH` | `/voice/llm_providers/{provider}/credentials` | [Switch a key on or off](#switch-a-key-on-or-off) |
+| `DELETE` | `/voice/llm_providers/{provider}/credentials` | [Delete a key](#delete-a-key) |
+
+`{provider}` is the id an agent names in `config.llm.provider`, such as `openai` or `azure_openai`. Aliases such as `gemini` for `google` are accepted, and upper and lower case are both accepted.
+
+## Which key a call uses
+
+`key_source` on every provider says what a call on it would authenticate with **right now**:
+
+| `key_source` | Meaning |
+|---|---|
+| `workspace` | Your own key: your plan uses your own keys, and the key is saved and switched on |
+| `managed` | The platform's key. Calls use it when you have no key of your own, or yours is switched off |
+| `none` | No key at all, so an agent using this provider fails to start. Every provider reads `none` while your plan isn't active |
+
+:::note Production
+The Models screen saves a key per environment, but calls read **Production's**. This API reads and writes Production's key, and `connected`, `enabled` and `key_source` describe that key. Switching a key on or off changes every environment, as the screen's menu does.
+:::
+
+---
+
+## List providers
+
+`GET /voice/llm_providers`
+
+Every LLM provider a voice agent can run, sorted by name.
+
+```bash
+curl https://<your-dronahq-host>/voice/llm_providers \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "plan_uses_own_keys": true,
+  "count": 1,
+  "providers": [
+    {
+      "provider": "openai",
+      "name": "OpenAI",
+      "description": "Access OpenAI's language models by configuring your API credentials and environment settings.",
+      "coming_soon": false,
+      "managed": true,
+      "connected": true,
+      "enabled": true,
+      "key_source": "workspace",
+      "credential_fields": [
+        { "name": "api_key", "label": "API key", "required": true, "secret": true, "hint": "Enter API Key" },
+        { "name": "base_url", "label": "Base URL", "required": false, "secret": false, "hint": "Defaults to \"https://api.openai.com/v1\"" },
+        { "name": "custom_headers", "label": "Custom headers", "required": false, "secret": true, "hint": "{\"key1\":\"val1\", \"key2\":\"val2\"}" }
+      ],
+      "model_count": 28,
+      "updated_at": "2026-11-26T10:42:07Z"
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `plan_uses_own_keys` | `true` when your plan's calls use your own keys. When `false`, Save key is refused |
+| `coming_soon` | Not available yet. A key can't be saved for it |
+| `managed` | The platform holds a key for it |
+| `connected` | You have saved a key for it (Production) |
+| `enabled` | Your saved key is switched on |
+| `credential_fields` | The fields [Save a key](#save-a-key) takes, by `name`. `secret` fields read back as `<redacted>` |
+| `model_count` | How many models the provider offers |
+| `updated_at` | When your key was last saved, or `null` |
+
+### Each provider's fields
+
+| Provider | `credential_fields` |
+|---|---|
+| OpenAI (`openai`), Anthropic (`anthropic`), Google (`google`), Sarvam (`sarvam`) | `api_key` (required), `base_url`, `custom_headers` |
+| Azure OpenAI (`azure_openai`) | `api_key` (required), `base_url`: your resource's endpoint, such as `https://<resource>.openai.azure.com` (required), `model_map` |
+| Amazon Bedrock (`amazon_bedrock`) | `aws_access_key_id`, `aws_secret_access_key`, `aws_region` (all required), `aws_session_token` |
+| Vertex AI (`vertex_ai`) | `gcp_project`, `gcp_location`, `service_account_json` (all required) |
+
+A provider your workspace doesn't offer isn't listed.
+
+## Get a provider
+
+`GET /voice/llm_providers/{provider}`
+
+One provider, as the list shows it, plus its models, your saved key, and what else uses that key.
+
+```bash
+curl https://<your-dronahq-host>/voice/llm_providers/openai \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+Abridged: one model.
+
+```json
+{
+  "status": "success",
+  "provider": {
+    "provider": "openai",
+    "name": "OpenAI",
+    "…": "the fields List providers returns",
+    "credentials": {
+      "enabled": true,
+      "updated_at": "2026-11-26T10:42:07Z",
+      "fields": { "api_key": "<redacted>" }
+    },
+    "models": [
+      { "model": "gpt-4o", "description": "…", "context_window": 128000, "max_output_tokens": 16384, "temperature": true, "thinking": false, "intelligence": 9, "latency_ms": 1040 }
+    ],
+    "also_used_by": "This is the workspace's key: chat agents, knowledge-base embeddings and memory, structured outputs, evals and the agent builder's copilot use it too, wherever they use this provider. Changes reach them within a minute."
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `credentials` | Your saved key, or `null` when there is none. Secret fields read back as `<redacted>` |
+| `models` | The models, for `config.llm.model`, as [List LLM models](/agents/voice-agent/api/voice-agents#list-llm-models) gives them. `temperature: false` means the model ignores `llm.temperature` |
+| `also_used_by` | What else uses this key, to show before saving or deleting it |
+
+**Sarvam:** its key here is also its text-to-speech and speech-to-text key in the [Voice Providers API](/agents/voice-agent/api/voice-providers). Saving, switching or deleting it in one API changes it in the other, and `also_used_by` says so.
+
+## Save a key
+
+`PUT /voice/llm_providers/{provider}/credentials`
+
+Saves your own key for the provider, or changes it. Every agent in the workspace then uses it, and so does everything listed in `also_used_by`. Saving also switches the key on.
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `credentials` | object | Yes | The provider's `credential_fields` by `name`, each a string. Usually just `api_key` |
+
+The rules for `credentials`:
+
+- **Only the provider's fields.** A field the provider doesn't have is a `422` listing the ones it has. You can write `api-key` for `api_key`.
+- **Required fields on the first save only.** When you change a saved key, send only the fields you change. A field left out, or sent as `<redacted>`, keeps its saved value.
+- **A new `api_key` is checked with the provider first** (OpenAI, Anthropic, Google, Sarvam and Azure OpenAI). If the provider rejects it, the response is `422` and nothing is saved. Amazon Bedrock and Vertex AI have no such check: their keys are saved with `verified: false`, and a wrong one fails on the first call.
+- **`base_url`** must be an `https` URL on a public host, with no user name or password. Calls send your key there.
+- **Moving `base_url` to another host** needs the saved secrets sent again in the same request, such as `api_key`: otherwise it's a `422` naming them. Setting a `base_url` on a saved key that had none is a move too, away from the provider's own host. Keeping the host, or leaving `base_url` out, keeps them.
+- **`custom_headers`** is a JSON object of strings, sent as text, such as `"{\"X-Team\": \"ops\"}"`.
+- **`model_map`** (Azure OpenAI) maps each of your deployment names to its model, as text: `"{\"prod-gpt\": \"gpt-4o\"}"`.
+- **`aws_region`** (Bedrock) and **`gcp_location`** (Vertex AI) are bare region names, such as `ap-south-1` or `asia-south1`. **`gcp_project`** is a Google Cloud project id, such as `my-project-123`.
+- **`service_account_json`** (Vertex AI) is the contents of a service-account key file, as text. It needs `client_email` and `private_key`.
+- Each value is one line, except `custom_headers`, `model_map` and `service_account_json`, and at most 4,096 characters.
+
+### Example request
+
+```bash
+curl -X PUT https://<your-dronahq-host>/voice/llm_providers/azure_openai/credentials \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "credentials": {
+      "api_key": "your_azure_resource_key",
+      "base_url": "https://my-resource.openai.azure.com",
+      "model_map": "{\"prod-gpt\": \"gpt-4o\"}"
+    }
+  }'
+```
+
+### Response — `201 Created`
+
+`201` with `created: true` on the first save, `200` with `created: false` on a change. `provider` is the provider as [Get a provider](#get-a-provider) returns it.
+
+```json
+{
+  "status": "success",
+  "created": true,
+  "verified": true,
+  "provider": {
+    "provider": "azure_openai",
+    "connected": true,
+    "enabled": true,
+    "key_source": "workspace",
+    "credentials": {
+      "enabled": true,
+      "updated_at": "2026-11-26T10:42:07Z",
+      "fields": { "api_key": "<redacted>", "base_url": "https://my-resource.openai.azure.com", "model_map": "{\"prod-gpt\": \"gpt-4o\"}" }
+    },
+    "…": "the rest of Get a provider"
+  }
+}
+```
+
+| `verified` | Meaning |
+|---|---|
+| `true` | The provider accepted the new `api_key` |
+| `false` | A new key was saved without a check, because the provider has none (Amazon Bedrock, Vertex AI) |
+| `null` | The request sent no new key to check, such as a change to `model_map` alone |
+
+## Switch a key on or off
+
+`PATCH /voice/llm_providers/{provider}/credentials`
+
+Switches your saved key off or back on, in every environment, as **Enable** / **Disable** does on the Models screen. While it is off, calls use the platform's key if there is one. The response's `key_source` shows which.
+
+Only a key set to **All Agents** can switch an LLM key off, for the same reason as [a delete](#delete-a-key). A key limited to some agents can still switch one back on.
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | boolean | Yes | `false` switches your key off, `true` back on |
+
+```bash
+curl -X PATCH https://<your-dronahq-host>/voice/llm_providers/openai/credentials \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{ "enabled": false }'
+```
+
+### Response — `200 OK`
+
+`{ "status": "success", "provider": { … } }`, with the provider as [Get a provider](#get-a-provider) returns it. A provider with no saved key is a `404`.
+
+## Delete a key
+
+`DELETE /voice/llm_providers/{provider}/credentials`
+
+Removes your saved key (Production), as **Reset configuration** does. Calls then use the platform's key if there is one, or fail, and so does everything listed in `also_used_by`.
+
+Only a key set to **All Agents** can delete an LLM key or switch it off. A key limited to some agents gets a `403`: chat agents, knowledge bases and the agent builder use the key too, and no agent list covers them.
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/llm_providers/openai/credentials \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+`{ "status": "success", "provider": { … } }`, with `connected: false` and `credentials: null`. A provider with no saved key is a `404`.
+
+---
+
+## Errors
+
+### Error shapes
+
+Every error has a `detail` field, but its shape depends on the error:
+
+| `detail` is | When |
+|---|---|
+| A string | `401`, and a `403` for a key without the **LLM providers** scope |
+| An object with a `message` | Every other refusal below, and `500` / `502` |
+| An array of errors | A body that fails validation (`422`): an unknown body field, an empty `credentials`, or a value that isn't a string |
+
+```json
+{ "detail": { "message": "credentials.apikey is not a field of this provider.", "fields": ["api_key", "base_url", "custom_headers"] } }
+```
+
+### Status codes
+
+| HTTP status | Cause | Fix |
+|---|---|---|
+| `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys** |
+| `403` | The key lacks the **LLM providers** scope (`llm_providers:read` for a GET, `llm_providers:write` for the rest) | Add **LLM providers** to the key |
+| `403` | A delete, or a switch off, by a key limited to some agents | Use a key set to **All Agents** |
+| `403` | Save key on a plan that uses the platform's keys | Bringing your own key needs an Enterprise plan |
+| `404` | No provider with this id, or, on switch and delete, no saved key for it | Check the id with [List providers](#list-providers) |
+| `409` | Save key for a provider that is `coming_soon` | Wait until it is available |
+| `409` | Your workspace stores this provider's keys under a name calls don't look up, so a key saved through the API would never be used | Contact support |
+| `422` | A field the provider doesn't have, a required field missing on the first save, an empty required field, a rejected `api_key`, a `base_url` move without the saved secrets, or a value that breaks the rules above | Read `detail.message` |
+| `500` | Unexpected server error. Nothing was saved | Retry; contact support if it persists |
+| `502` | Your plan couldn't be read | Retry |
+
+## What's Next
+
+- [Voice Agents](/agents/voice-agent/api/voice-agents): set an agent's `config.llm`, and [list LLM models](/agents/voice-agent/api/voice-agents#list-llm-models) across providers
+- [Voice Providers](/agents/voice-agent/api/voice-providers): the same for text-to-speech and speech-to-text keys
+- [API Keys](/agents/developer/api-keys): scopes and Agent Access
+- [Request Logs](/agents/developer/request-logs): see what your integration sent

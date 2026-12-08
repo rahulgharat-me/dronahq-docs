@@ -44,7 +44,7 @@ These endpoints are served at the **root** of your DronaHQ host: `https://<your-
 :::
 
 :::warning Responses contain your secrets
-An agent is returned as stored, including the secrets you put in it, such as a fixed `x-api-key` header on a tool. The exceptions: webhook auth tokens come back as `<redacted>`, and [variables](#variables) masked. Call this API from your backend, and don't log full responses.
+An agent is returned as stored, including the secrets you put in it, such as a fixed `x-api-key` header on a tool. The exceptions: a webhook's token, password, header values and query values come back as `<redacted>` (see [Webhooks](#webhooks)), and [variables](#variables) masked. Call this API from your backend, and don't log full responses.
 :::
 
 ## Endpoints
@@ -52,13 +52,20 @@ An agent is returned as stored, including the secrets you put in it, such as a f
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/voice/agents` | [List agents](#list-agents) |
+| `GET` | `/voice/agents/schema` | [Get the config schema](#get-the-config-schema) |
 | `GET` | `/voice/agents/{agent_uuid}` | [Get an agent](#get-an-agent), or [one part of it](#get-one-part-with-query) |
 | `POST` | `/voice/agents` | [Create an agent](#create-an-agent) |
+| `POST` | `/voice/agents/{agent_uuid}/duplicate` | [Duplicate an agent](#duplicate-an-agent) |
 | `PATCH` | `/voice/agents/{agent_uuid}` | [Update an agent](#update-an-agent) |
 | `DELETE` | `/voice/agents/{agent_uuid}` | [Delete an agent](#delete-an-agent) |
 | `GET` | `/voice/agents/{agent_uuid}/variables` | [List variables](#list-variables) |
 | `PUT` | `/voice/agents/{agent_uuid}/variables/{name}` | [Set a variable](#set-a-variable) |
 | `DELETE` | `/voice/agents/{agent_uuid}/variables/{name}` | [Delete a variable](#delete-a-variable) |
+| `POST` | `/voice/agents/{agent_uuid}/webhooks/{hook}/test` | [Test a webhook](#test-a-webhook) |
+| `GET` | `/voice/agents/{agent_uuid}/versions` | [List versions](#list-versions) |
+| `GET` | `/voice/agents/{agent_uuid}/versions/{version_uuid}` | [Get a version](#get-a-version) |
+| `POST` | `/voice/agents/{agent_uuid}/versions/{version_uuid}/rollback` | [Roll back to a version](#roll-back-to-a-version) |
+| `DELETE` | `/voice/agents/{agent_uuid}/versions/{version_uuid}` | [Delete a version](#delete-a-version) |
 | `GET` | `/voice/llm_models` | [List LLM models](#list-llm-models) for `config.llm` |
 | `GET` | `/voice/voices` | [List voices](#list-voices) for `config.voice_config.voiceId` |
 
@@ -71,13 +78,14 @@ Like the builder, create and update change the agent's **draft**, and [Get an ag
 | Where the agent runs | Uses |
 |---|---|
 | The builder's playground and test calls | The draft, so changes show at once |
+| A [test call](/agents/voice-agent/api/dispatch#place-a-test-call) through the API | The draft |
 | Inbound numbers, [dispatch](/agents/voice-agent/api/dispatch), campaigns and shared web widgets | The **published** version |
 
 So while the draft has changes that aren't published yet, what Get an agent returns is not what inbound calls, dispatch and campaigns run. Publish to make them the same.
 
-A new agent has no published version. Dispatch and campaigns refuse it until it is published, unless dispatch sends `"agent_version": "draft"`.
+A new agent has no published version. Dispatch and campaigns refuse it until it is published, unless dispatch sends `"agent_version": "draft"`. To hear it on a real call first, place a [test call](/agents/voice-agent/api/dispatch#place-a-test-call).
 
-To publish, send `"publish": true` on create or update, or click **Publish** in the builder. Each publish saves a new minor version. The `publish` field of the response says what happened:
+To publish, send `"publish": true` on create or update, or click **Publish** in the builder. Each publish saves a new version in the agent's version history, where you can [roll back](#roll-back-to-a-version) to it. The `publish` field of the response says what happened:
 
 | `publish` | Meaning |
 |---|---|
@@ -85,16 +93,37 @@ To publish, send `"publish": true` on create or update, or click **Publish** in 
 | `{"published": true, "version": "0.1.0", "version_uuid": "…", "release_type": "minor", "release_notes": "…"}` | Published |
 | `{"published": false, "error": "…"}` | The publish failed. Your changes were saved to the draft first, so they are kept. Retry with `{"publish": true}`. An unexpected failure reads `"Publish failed; the draft was saved."` |
 
+### Release notes
+
+The version history shows a note for each version. Say what changed:
+
+```json
+{ "publish": true, "release_notes": "New greeting, and a cheaper model", "release_type": "patch" }
+```
+
+- **`release_notes`** is up to 1,500 characters and can use Markdown; links show as plain text and images are left out. Left out, empty or `null`, the note is written from what the publish changes. It names the variables that changed and never holds their values.
+- **`release_type`** is `major`, `minor` or `patch`: the part of the version number that goes up. Left out, it is `minor`.
+- **Both need `"publish": true`.** Without it, or with a longer note, the request is a `422` and nothing is saved.
+
 ---
 
 ## List agents
 
 `GET /voice/agents`
 
-Returns every voice agent the key can see, most recently changed first. There are no parameters and no pagination. Each item's fields mean the same as in [Get an agent](#get-an-agent).
+Returns the voice agents the key can see, most recently changed first, a page at a time. Each item's fields mean the same as in [Get an agent](#get-an-agent).
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `100` | Agents per page, from 1 to 500 |
+| `offset` | integer | `0` | Agents to skip |
+
+While `has_more` is `true`, ask again with `offset` raised by `limit`. Go by `has_more`, not by how many came back: `count` is the number on this page.
 
 ```bash
-curl https://<your-dronahq-host>/voice/agents \
+curl "https://<your-dronahq-host>/voice/agents?limit=100&offset=0" \
   -H "api-key: sk_your-generated-secret-here"
 ```
 
@@ -104,6 +133,7 @@ curl https://<your-dronahq-host>/voice/agents \
 {
   "status": "success",
   "count": 1,
+  "has_more": false,
   "agents": [
     {
       "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
@@ -118,6 +148,8 @@ curl https://<your-dronahq-host>/voice/agents \
   ]
 }
 ```
+
+The order is by last change, so an agent that is updated while you page moves to the first page, and a page you haven't read yet can skip it. To catch every agent, start again from `offset=0`.
 
 ---
 
@@ -244,7 +276,10 @@ Every field is optional. What you leave out takes the platform default.
 | `tools` | array | No | Tools to create. See [Tools](#tools) |
 | `config` | object | No | Any other setting, deep-merged onto the defaults. See [Config](#config) |
 | `variables` | object | No | `{name: value}`: the values `{{variable.NAME}}` fills in. See [Variables](#variables) |
+| `add_knowledge_bases` | array of strings | No | Knowledge bases to attach, by name, as on update. See [Attach or detach one](#attach-or-detach-one-knowledge-base-or-structured-output). Structured outputs need no such field: put their ids in `config.structured_outputs_json` |
 | `publish` | boolean | No | `true` publishes the agent once it is created. Default `false` |
+| `release_notes` | string | No | What the version is, for its version history. Only with `publish: true`. See [Release notes](#release-notes) |
+| `release_type` | string | No | `major`, `minor` (default) or `patch`. Only with `publish: true` |
 
 An unknown top-level field is **rejected** with `422`, so a misspelt field fails loudly.
 
@@ -272,7 +307,8 @@ curl -X POST https://<your-dronahq-host>/voice/agents \
     "config": {
       "runtime_behaviour": { "speakingBehaviourType": "custom", "firstMessage": "Hi, this is Order Helper. How can I help?" }
     },
-    "publish": true
+    "publish": true,
+    "release_notes": "First version: order status lookups"
   }'
 ```
 
@@ -289,6 +325,25 @@ curl -X POST https://<your-dronahq-host>/voice/agents \
 ```
 
 `agent` has the same shape as [Get an agent](#get-an-agent). Save `agent.agent_uuid`: every later request uses it.
+
+### Retry safely
+
+If a create times out, you can't tell whether the agent was made, and a plain retry can make a second one. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one create, and retry with the same key:
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60" \
+  -d '{ "name": "Order Helper" }'
+```
+
+- **Same key, same request:** the first `201` comes back exactly and nothing new is made, for 24 hours.
+- **Same key, different body or `?response=`:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
+- **The first request failed:** the key is free again, so the retry runs.
+- The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
+- If the key's Agent Access no longer includes the agent, a retry is a `403` instead of the first response.
 
 ### A short response
 
@@ -321,6 +376,49 @@ The whole agent runs to several kilobytes. Add `?response=summary` to a create o
 | `up_to_date` | Live calls run what the draft holds. Variables aren't compared, so publish after changing them |
 
 `full`, the whole agent, is the default. Any other value is a `422`.
+
+---
+
+## Duplicate an agent
+
+`POST /voice/agents/{agent_uuid}/duplicate` makes a new agent from another one's draft, for example to try another language or voice without rebuilding it. It needs the **Voice agents** write permission. The body is optional:
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/<AGENT_UUID>/duplicate \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 0b8e5d3a-7c41-4f2e-9a6d-1e5c3b7f9a20" \
+  -d '{ "name": "Order Helper (Hindi)" }'
+```
+
+| Field | Type | Default | What it does |
+|---|---|---|---|
+| `name` | string | The source's name with ` (Copy)` | The copy's name, 1 to 128 characters |
+
+**What the copy gets:** the instructions, tools, variables and every `config` setting, including knowledge bases, structured outputs and webhooks, plus the description and icon.
+
+**What it doesn't get:**
+
+- **Phone numbers.** A number reaches only the agents it is linked to, so the copy starts with none. `phone_numbers_not_copied` in the response lists them. [Link](/agents/voice-agent/api/phone-numbers#link-a-number-to-an-agent) the ones the copy should use: a linked number starts with its provider's default call settings.
+- Skills, version history, folder and favourites.
+
+The copy is an **unpublished draft**, even when the source is published. Test it, then publish it with [Update an agent](#update-an-agent) and `"publish": true`. A key with an Agent Access list gets the copy added to it.
+
+### Response — `201 Created`
+
+```json
+{
+  "status": "success",
+  "agent": { "agent_uuid": "8d2f4a6c-0b1e-4c3d-9e5f-7a8b9c0d1e2f", "name": "Order Helper (Hindi)", "published": false, "…": "…" },
+  "tools": { "added": ["get_order_status"], "updated": [], "removed": [] },
+  "variables": { "added": ["store_name"], "updated": [], "removed": [] },
+  "publish": null,
+  "duplicated_from": { "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a", "name": "Order Helper" },
+  "phone_numbers_not_copied": [{ "phone_uuid": "5c9e2b7a-3f1d-4a6e-8b0c-2d4f6a8b0c1e", "direction": "inbound" }]
+}
+```
+
+`agent` has the same shape as [Get an agent](#get-an-agent). `?response=summary` and `Idempotency-Key` work as they do on [Create an agent](#retry-safely). A key already used on a create is a `409` here.
 
 ---
 
@@ -406,6 +504,8 @@ Changes **only what you send**. A field you leave out stays as it is.
 | `add_structured_outputs` | array of strings | Structured output ids to link, keeping the others |
 | `remove_structured_outputs` | array of strings | Structured output ids to unlink |
 | `publish` | boolean | `true` publishes the agent after the update |
+| `release_notes` | string | What the version changes, for its version history. Only with `publish: true`. See [Release notes](#release-notes) |
+| `release_type` | string | `major`, `minor` (default) or `patch`. Only with `publish: true` |
 
 An unknown top-level field is rejected with `422`. Every update, even an empty one, sets `updated_at` and `updated_by`.
 
@@ -423,8 +523,11 @@ Sending `config.knowledge_base.consumed` or `config.structured_outputs_json` rep
 - Removes run first. Removing one the agent doesn't have is a `422`. Adding one it already has changes nothing.
 - A knowledge base is added by its name from the [Knowledge Bases API](/agents/developer/knowledge-bases), with the settings the builder gives a newly attached one: its embedding model, the default lookup sound and message, and the agent's "run in background" setting. All of an agent's knowledge bases must use the same embedding model. A mix, or a name your workspace doesn't have, is a `422`.
 - A structured output is added by id: one of your workspace's (`SO-…`) or a library entry (`LSO-…`). It goes at the end of the list.
-- A key limited to some agents can't attach a knowledge base or link an output that only other agents use.
+- A key limited to some agents can attach any knowledge base if it has the **Knowledge bases** scope, and link any output if it has the **Structured outputs** scope. Without that scope, it can't add one that only other agents use: that is a `422`.
 - Don't send both forms for one list in the same request: that is a `422`.
+- [Create an agent](#create-an-agent) takes `add_knowledge_bases` too, with the same rules.
+
+To see what the agent would find in a knowledge base before you attach it, [search the knowledge base](/agents/developer/knowledge-bases#search-a-knowledge-base) with the retrieval settings you mean to give the agent.
 
 If you send the whole `consumed` list yourself, give each entry its `default_embedding_model` (the `embedding_model` the Knowledge Bases API returns). Without it, every knowledge base search on the agent fails.
 
@@ -627,25 +730,40 @@ This changes the temperature and leaves every other setting as it was.
 | `runtime_behaviour` | The greeting, language, time zone and interruptions |
 | `call` | Only `conversationSettings`: idle callers, hanging up, the call time limit |
 | `privacy` | Recording, transcripts and compliance modes |
-| `webhook_settings` | The pre-call and post-call webhooks |
+| `webhook_settings` | The pre-call and post-call webhooks. See [Webhooks](#webhooks) |
 | `knowledge_base`, `memory`, `avatar` | Set these up in the builder. To reuse a setup, copy the section from an agent in the same workspace |
 | `structured_outputs_json` | What to extract from each call: an array of `output_id`s from the [Structured Outputs API](/agents/developer/structured-outputs), replaced whole |
 
-The keys in each section are the ones Get an agent returns. To find a key, open an agent set up in the builder and read its config.
+The keys in each section are the ones Get an agent returns. To find a key and the values it takes, read the [config schema](#get-the-config-schema).
 
 | Checked: the request fails with `422` and nothing is saved | Not checked |
 |---|---|
-| The section names | **The keys inside a section.** A misspelt key is saved and has no effect |
-| Each section's type: an object, or an array for `structured_outputs_json` | **The other values.** Model names, voice ids and numbers are saved as sent |
+| The section names | **The keys inside a section**, except `webhook_settings`. A misspelt key is saved and has no effect |
+| Every key and value you change in `webhook_settings`. See [Webhooks](#webhooks) | |
+| Each section's type: an object, or an array for `structured_outputs_json` | **The other values.** Numbers out of range, for example, are saved as sent |
 | `provider` in `llm`, `voice_config`, `transcriber` and `avatar`: a provider calls can run, in any letter case. The error lists them | |
+| A model or voice you change: `llm.model`, `voice_config.model`, `transcriber.model` and `voice_config.voiceId`. See [Model and voice ids](#model-and-voice-ids) | |
 | `tools` inside `config`. Use the top-level `tools` and `remove_tools` | |
-| `call` keys other than `conversationSettings`. Link phone numbers with [Link a number to an agent](/agents/voice-agent/api/phone-numbers#link-a-number-to-an-agent); the inbound data source is set in the builder | |
-| Each id added to `structured_outputs_json`: one of your workspace's structured outputs or a library entry (`LSO-…`), listed once. A key limited to some agents can't add an output that only other agents use. Ids the agent already has aren't rechecked | |
-| Each knowledge base added to `knowledge_base`, for a key limited to some agents: it can't add one that only other agents use. Knowledge bases the agent already has aren't rechecked | The knowledge base names, for a key with All Agents |
+| `call` keys other than `conversationSettings`. Link phone numbers, and set how calls from them behave, with [Link a number to an agent](/agents/voice-agent/api/phone-numbers#link-a-number-to-an-agent); the inbound data source is set in the builder | |
+| Each id added to `structured_outputs_json`: one of your workspace's structured outputs or a library entry (`LSO-…`), listed once. A key limited to some agents, without the **Structured outputs** scope, can't add an output that only other agents use. Ids the agent already has aren't rechecked | |
+| Each knowledge base added to `knowledge_base`, for a key limited to some agents without the **Knowledge bases** scope: it can't add one that only other agents use. Knowledge bases the agent already has aren't rechecked | The knowledge base names, for a key set to All Agents or with the **Knowledge bases** scope |
 
 :::tip Check what you changed
 Read the value back with `?query=`, for example `?query=config.llm.temperature`. A misspelt key comes back as a `404` naming the path.
 :::
+
+#### Model and voice ids
+
+A model or voice that calls can't use is refused with `422`, and the message names the list to pick from:
+
+| Value | Accepted when |
+|---|---|
+| `llm.model` | [List LLM models](#list-llm-models) has it for the provider |
+| `voice_config.model`, `transcriber.model` | [Get a provider](/agents/voice-agent/api/voice-providers#get-a-provider) lists it |
+| `voice_config.voiceId` | [List voices](#list-voices) has it for the provider and model, it is a voice your workspace added, or it is the default voice |
+
+- Only a change is checked. Changing the provider checks the model the agent keeps, so send the new provider's `model` (and `voiceId`) with it. A value sent back as you read it counts as no change.
+- Not checked: an Azure OpenAI `llm.model`, which is your deployment name, and any voice when your workspace uses its own key for that provider, since it may be a voice you cloned in your account.
 
 Some common changes:
 
@@ -655,6 +773,51 @@ Some common changes:
 | Record calls | `{"privacy": {"artifacts": {"recording": {"enabled": true}}}}`. This turns on `stereo` too, as the builder's "Enable recording" box does: stereo is the only recording mode. Sending `"stereo": false` with it records nothing |
 | Limit calls to 5 minutes | `{"call": {"conversationSettings": {"totalCallTimeout": {"timeoutSeconds": 300}}}}` |
 | Recognise product names | `{"transcriber": {"generation_config": {"keyterm": ["DronaHQ"]}}}` |
+
+### Get the config schema
+
+`GET /voice/agents/schema`
+
+Every section and key of `config` as [JSON Schema](https://json-schema.org/draft/2020-12/schema): its type, default, allowed values and range, and what it does. The keys inside a section aren't checked when you save, so check a `config` against this schema before you send it. The key needs the **Voice agents** scope.
+
+| Query parameter | Description |
+|---|---|
+| `section` | Return one section only, such as `llm` or `voice_config`. Leave it out for the whole `config`. An unknown name is a `404` that lists the sections |
+
+```bash
+curl "https://<your-dronahq-host>/voice/agents/schema?section=voice_config" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+```json
+{
+  "status": "success",
+  "section": "voice_config",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "Voice",
+    "properties": {
+      "provider": { "type": "string", "default": "elevenlabs", "enum": ["elevenlabs", "cartesia", "…"] },
+      "generation_config": {
+        "type": "object",
+        "properties": {
+          "stability": { "type": "number", "default": 0.6, "minimum": 0, "maximum": 100, "x-providers": ["elevenlabs", "60db"] }
+        }
+      }
+    }
+  }
+}
+```
+
+Besides the standard keywords, a key can carry:
+
+| Keyword | Meaning |
+|---|---|
+| `x-aliases` | Other spellings a write accepts besides `enum`, such as `11labs` for `elevenlabs` |
+| `x-providers` | Only these providers read the key; the others ignore it. Some keys mean different things to different providers (`stability` is 0–1 on ElevenLabs and 0–100 on 60db), so check them when you switch provider |
+| `x-values-from` | The route that lists the allowed values. `{provider}` and `{model}` in it stand for the section's own `provider` and `model` |
+| `x-secret` | The value is a credential. Once set, reads return `<redacted>` in its place |
 
 ### List LLM models
 
@@ -696,6 +859,8 @@ The language models an agent can use, grouped by provider: the values for `confi
 | `workspace` | Your workspace's own key |
 | `managed` | The platform's key |
 | `none` | No key, so the call fails |
+
+To fix a `none`, save the workspace's key for that provider with the [LLM Providers API](/agents/voice-agent/api/llm-providers#save-a-key).
 
 `temperature: false` means the model ignores `llm.temperature`.
 
@@ -741,6 +906,298 @@ The voices for `config.voice_config.voiceId`. These are the shared voice library
 ```
 
 `source` is `library` for a shared voice and `added` for one your workspace added. A voice id belongs to one provider, so set `provider`, `model` and `voiceId` together, from the same voice.
+
+---
+
+## Webhooks
+
+An agent has two [webhooks](/agents/voice-agent/webhook), set in `config.webhook_settings` on create and update and read back with [Get an agent](#get-an-agent):
+
+- **`pre_call`** runs before the agent speaks, and what it returns is passed to the call.
+- **`post_call`** gets the call's details once it ends.
+
+Each one is on when its `url` is set, and off when `url` is empty.
+
+```json
+{
+  "config": {
+    "webhook_settings": {
+      "post_call": {
+        "url": "https://example.com/hooks/call-ended",
+        "headers": { "Authorization": "Bearer {{variable.HOOK_TOKEN}}" },
+        "include": { "structured_data": true }
+      }
+    }
+  }
+}
+```
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `pre_call.url`, `post_call.url` | string | `""` | An `http` or `https` URL on the public internet, at most 2,048 characters, with no user name or password in it. A query string on `pre_call.url` is moved to `query_params`, as the builder moves it, because a call sends only those |
+| `pre_call.method` | string | `"GET"` | `GET`, `POST`, `PUT` or `PATCH`. With `GET` the call's details go in the query string, otherwise in a JSON body |
+| `post_call.method` | string | `"POST"` | `POST`, `PUT` or `PATCH` |
+| `pre_call.query_params` | object | `{}` | Extra query parameters: `{name: text or number}` |
+| `pre_call.headers`, `post_call.headers` | object | `{}` | Extra headers: `{name: text}`. `Host`, `Content-Length` and `Transfer-Encoding` can't be set |
+| `post_call.request_body` | object | `{}` | Extra fields, sent as `custom_payload`. At most 16 KB |
+| `pre_call.auth`, `post_call.auth` | object | `{}` | `{"type": "bearer", "token": "…"}`, `{"type": "basic", "username": "…", "password": "…"}` or `{"type": "none"}` |
+| `pre_call.timeout_ms` | integer | `3000` | How long to wait for an answer, up to `10000`. The caller waits on the line, so all tries and the waits between them can take `15000` at most |
+| `post_call.timeout_ms` | integer | `5000` | Up to `12000`. A call that connected gives all tries 5 seconds together, and one that never connected 12 |
+| `pre_call.retry.attempts`, `post_call.retry.attempts` | integer | `1`, `3` | Tries in total, the first included. At most 3 before a call and 5 after |
+| `pre_call.retry.backoff_ms`, `post_call.retry.backoff_ms` | integer | `200`, `500` | The wait before the next try, up to `10000` |
+| `post_call.retry.strategy` | string | `"exponential"` | `"exponential"` doubles the wait each time; `"fixed"` keeps it the same |
+| `post_call.include.transcript` | boolean | `true` | Send the transcript |
+| `post_call.include.recording_url` | boolean | `true` | Send the recording link |
+| `post_call.include.structured_data` | boolean | `false` | Send the structured outputs |
+| `post_call.include.pre_call_data` | boolean | `true` | Send what the pre-call webhook returned |
+
+The URL, the headers, the pre-call query parameters and the post-call request body can use [`{{variable.NAME}}`](#variables), filled in from the agent's variables when the webhook runs. `auth` can't: put a token that is a variable in a header, as in the example above.
+
+| To | Send under the webhook |
+|---|---|
+| Change one key | Just that key, such as `{"timeout_ms": 4000}`. The rest is kept |
+| Turn the webhook off | `{"url": ""}` |
+| Remove one header or query parameter | `{"headers": {"x-old": null}}` |
+| Clear all headers, query parameters or the request body | `{"headers": null}`, `{"query_params": null}`, `{"request_body": null}` |
+| Turn auth off | `{"auth": null}` |
+
+**A change that isn't valid is a `422` that names the key**, and nothing is saved: an unknown key, a value out of range, a URL on a private network, a query parameter set twice in the URL. Only changes are checked. A value sent back exactly as you read it is kept, whatever it is, so reading an agent, editing it and sending it back always works.
+
+**Credentials read back as `"<redacted>"`:** the `auth` token and password, and every header and query parameter value, except one that is only a `{{variable.NAME}}`. Send `"<redacted>"` back, or leave the key out, to keep the stored value. The URL and the request body are returned as stored, so keep secrets out of them.
+
+**Moving a webhook to another host asks for its credentials again.** They can't be read back, so an update that points `url` at another host, scheme or port is a `422` while a saved token, password, header value or query value would go there with it. Send each one again in the same request, or remove it. A value that is only a `{{variable.NAME}}` doesn't count. Turning a webhook back on after `{"url": ""}` counts as a move.
+
+```json
+{
+  "config": {
+    "webhook_settings": {
+      "post_call": {
+        "url": "https://new-host.example.com/hooks/call-ended",
+        "auth": { "type": "bearer", "token": "…" },
+        "headers": { "x-api-key": null }
+      }
+    }
+  }
+}
+```
+
+### Test a webhook
+
+`POST /voice/agents/{agent_uuid}/webhooks/{hook}/test`
+
+Sends one sample request to the draft's `pre_call` or `post_call` webhook (`hook`), without placing a call. It sends what a call would: the same shape with sample call details, and the webhook's method, headers, auth and variables. It waits as long as a call would: the pre-call timeout, or 5 seconds for the post-call webhook. A URL on a private network is refused, and a redirect isn't followed. The key needs the **Voice agents** scope.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/webhooks/post_call/test \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+The body is optional:
+
+| Field | Type | Description |
+|---|---|---|
+| `overrides` | object | The webhook's keys to try for this test only, such as `{"timeout_ms": 5000}`. They are checked and merged as an update would merge them, and not saved. They can't move the test to another host: save the new URL to the draft first |
+
+#### Response — `200 OK`
+
+Whatever the endpoint answers, the response is a `200`. `delivered` says whether it answered with a 2xx.
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "hook": "post_call",
+  "delivered": false,
+  "request": {
+    "method": "POST",
+    "url": "https://example.com/hooks/call-ended",
+    "query": {},
+    "body": { "event": "post_call", "metadata": {}, "agent": { "…": "…" }, "custom_payload": {} }
+  },
+  "response": { "status_code": 500, "elapsed_ms": 212, "body": { "error": "…" }, "truncated": false },
+  "error": null,
+  "unfilled_variables": []
+}
+```
+
+| Field | Description |
+|---|---|
+| `delivered` | `true` when the endpoint answered with a 2xx |
+| `request` | What was sent, without its headers. Variable values are masked and query parameter values hidden |
+| `response` | What came back: the JSON, or the text when it isn't JSON, cut at 16 KB (`truncated`). Any value the request carried is taken out of it. `null` when nothing came back |
+| `error` | Why nothing came back, such as `"Timed out after 3000 ms"` or `"Could not find the host"`, or that the endpoint redirected, which isn't followed |
+| `unfilled_variables` | Variables sent as written, as a call would send them: the agent doesn't have them, or they are in `auth` |
+
+| HTTP status | When |
+|---|---|
+| `404` | No agent with this id |
+| `422` | `hook` isn't `pre_call` or `post_call`, the body has a field other than `overrides`, no URL is set on the draft for this webhook, an override isn't valid or moves the test to another host, the URL is on a private network, or the URL uses a variable the agent doesn't have |
+| `429` | More than 20 webhook tests in a minute in your workspace. Wait for the seconds in `Retry-After` |
+
+---
+
+## Versions
+
+Each publish saves a version: a copy of the agent as it was, with its instructions, tools, variables and config. The version history lets you read them, roll back to one, and delete the ones you don't need, as **Versioning** does in the builder. These routes need the same **Voice agents** scope and **Agent Access** as the agent: reads take `agents:read`, rollback and delete `agents:write`.
+
+### List versions
+
+`GET /voice/agents/{agent_uuid}/versions`
+
+The agent's versions, newest first. `live` marks the version inbound calls, dispatch and campaigns run, and `live_version` names it; it is `null` for an agent that was never published. Deleted versions aren't listed.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `limit` | integer | Page size, 1–500. Default `100` |
+| `offset` | integer | Versions to skip. Default `0`. Keep paging while `has_more` is `true` |
+
+```bash
+curl "https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/versions?limit=100&offset=0" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "live_version": { "version_uuid": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f", "version": "0.2.0" },
+  "count": 2,
+  "has_more": false,
+  "versions": [
+    {
+      "version_uuid": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+      "version": "0.2.0",
+      "release_type": "minor",
+      "release_notes": "Changed the greeting.",
+      "created_by": "api-key:Production backend",
+      "created_at": "2026-11-12T06:40:03.774512+00:00",
+      "live": true
+    },
+    {
+      "version_uuid": "a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c",
+      "version": "0.1.0",
+      "release_type": "minor",
+      "release_notes": "First version: answers order status questions.",
+      "created_by": "api-key:Production backend",
+      "created_at": "2026-11-10T09:12:45.318204+00:00",
+      "live": false
+    }
+  ]
+}
+```
+
+### Get a version
+
+`GET /voice/agents/{agent_uuid}/versions/{version_uuid}`
+
+One version as it was saved, in the shape [Get an agent](#get-an-agent) returns: `name`, `description`, `instructions`, `tools`, `variables` and `config`, after the fields the list shows. As on the agent, variable values are masked and webhook secrets read `<redacted>`. `variables` is `null` for a version saved before variables were part of versions.
+
+Add `query` to return one part of it, as [on the agent](#get-one-part-with-query):
+
+```bash
+curl "https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/versions/a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c?query=config.llm.model" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "version_uuid": "a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c",
+  "query": "config.llm.model",
+  "result": "gpt-4o-mini"
+}
+```
+
+Without `query`, the version is under `version`.
+
+### Roll back to a version
+
+`POST /voice/agents/{agent_uuid}/versions/{version_uuid}/rollback`
+
+Copies the version onto the agent's **draft**, as **Rollback** does in the builder. Changes in the draft that weren't published are replaced, and not saved anywhere. Calls keep running the live version until you publish, so to undo a bad publish, send `"publish": true`: the rollback is published as a new version in the same request.
+
+| Field | Type | Description |
+|---|---|---|
+| `publish` | boolean | `true` also publishes. Default `false`: only the draft changes |
+| `release_notes` | string | The new version's note, as on [publish](#release-notes). Left out, it says which version you rolled back to, then what changed |
+| `release_type` | string | `major`, `minor` or `patch`. Default `minor` |
+
+The body is optional. `release_notes` and `release_type` need `"publish": true`.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/versions/a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c/rollback \
+  -H "Content-Type: application/json" \
+  -H "api-key: sk_your-generated-secret-here" \
+  -d '{"publish": true}'
+```
+
+```json
+{
+  "status": "success",
+  "agent": {
+    "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+    "name": "Order Helper",
+    "description": "",
+    "published": true,
+    "last_published_version": "0.3.0",
+    "last_published_at": "2026-11-14T11:05:27.402981+00:00",
+    "created_at": "2026-11-10T09:12:44.120394+00:00",
+    "updated_at": "2026-11-14T11:05:27.402981+00:00"
+  },
+  "rolled_back_to": { "version_uuid": "a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c", "version": "0.1.0" },
+  "phone_numbers_linked": [],
+  "phone_numbers_unlinked": [],
+  "phone_numbers_not_restored": [],
+  "missing_phone_numbers": [],
+  "phone_number_notice": null,
+  "publish": {
+    "version": "0.3.0",
+    "version_uuid": "e7f8a9b0-c1d2-4e3f-a4b5-c6d7e8f9a0b1",
+    "release_notes": "Rolled back to v0.1.0.\n\nChanged the greeting back.",
+    "release_type": "minor",
+    "published": true
+  },
+  "publish_state": "up_to_date"
+}
+```
+
+`publish` reads as on [create and update](#draft-and-published). `publish_state` is `unpublished_changes` after a rollback without a publish, unless you rolled back to the live version itself, which only discards the draft's changes.
+
+**Phone numbers follow the version.** The numbers it names are linked to the agent again and the others are unlinked from it, as a save in **Call Configuration** does:
+
+| Field | Description |
+|---|---|
+| `phone_numbers_linked` | Numbers linked to the agent again (`phone_uuid`s) |
+| `phone_numbers_unlinked` | Numbers the draft used that the version doesn't. Inbound calls on them reach the agent until you publish |
+| `phone_numbers_not_restored` | Inbound numbers another agent answers on now, here or in another workspace. A number takes inbound calls for one agent only, so the rollback leaves it out. Each entry has `phone_uuid`, `phone_number`, `direction`, `answered_by_agent_uuid` (only an agent your key can reach) and `in_another_workspace` |
+| `missing_phone_numbers` | Numbers the version uses that are no longer in your workspace. Link another number with the [Phone Numbers API](/agents/voice-agent/api/phone-numbers) before you publish |
+| `phone_number_notice` | One sentence on the two above, or `null` |
+
+**Refused before anything changes:**
+- `422` when your key is limited to some agents and the version brings back a knowledge base or structured output only other agents use, without the **Knowledge bases** or **Structured outputs** scope. The same rule as on [update](#attach-or-detach-one-knowledge-base-or-structured-output).
+- `403` when the version has more tools than your plan allows (`detail.upgrade_required: true`).
+- `404` for a deleted version.
+
+### Delete a version
+
+`DELETE /voice/agents/{agent_uuid}/versions/{version_uuid}`
+
+Removes a version from the history, as **Delete** does in the builder: it isn't listed, and can't be read or rolled back to. The live version can't be deleted: the request is a `409`, so publish another version first.
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/versions/a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "version_uuid": "a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c",
+  "version": "0.1.0"
+}
+```
 
 ---
 
@@ -825,8 +1282,8 @@ Every error has a `detail` field, but its shape depends on the error:
 
 | `detail` is | When |
 |---|---|
-| A string, for example `"Voice agent not found."` | `401` and `403` from the key or its Agent Access, and `404` for an agent |
-| An object with a `message` | A bad tool (`detail.tool` names it), a bad `config` section or a `provider` calls can't run (`422`), a `query` error (`400` or `404`, with `query` and `at`), the plan's tool limit (`403`, with `upgrade_required`), a refused delete (`409` or `503`), and `500` |
+| A string, for example `"Voice agent not found."` | `401` and `403` from the key or its Agent Access, `404` for an agent, and `400`, `409` and `503` from the `Idempotency-Key` |
+| An object with a `message` | A bad tool (`detail.tool` names it), a bad `config` section, a `provider` calls can't run or a webhook setting that isn't valid (`422`), a refused webhook test (`422` or `429`), a `query` error (`400` or `404`, with `query` and `at`), the plan's tool limit (`403`, with `upgrade_required`), a refused delete (`409` or `503`), and `500` |
 | An array of errors | A body or parameter that fails validation (`422`): an unknown top-level field, a wrong type, a `name` over 128 characters, or a `query` over 500 characters |
 
 ```json
@@ -843,15 +1300,19 @@ Body validation errors are `422`, never `400`.
 
 | HTTP status | Cause | Fix |
 |---|---|---|
-| `400` | A malformed `query` path | Fix the path; `detail.message` says what is wrong |
+| `400` | A malformed `query` path. Create: the `Idempotency-Key` is empty or over 255 characters | Fix the path or the key; `detail` says what is wrong |
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
 | `403` | The key lacks the **Voice agents** scope, or the agent isn't on its **Agent Access** list | Fix the key's scopes or Agent Access |
-| `403` | The change would exceed your plan's tool limit (`detail.upgrade_required: true`) | Remove tools, or upgrade |
+| `403` | The change, or a rollback, would exceed your plan's tool limit (`detail.upgrade_required: true`) | Remove tools, or upgrade |
 | `404` | No voice agent with this id in the key's workspace, or a `query` path that matched nothing | Check the id with [List agents](#list-agents). An agent in another workspace is a `404` too |
-| `409` | Delete only: a call or a campaign is in progress on the agent | See [When the delete is refused](#when-the-delete-is-refused) |
-| `422` | The body is invalid: an unknown field, a bad tool or parameter, a `config` section that isn't allowed, or a `provider` calls can't run. On the model and voice lists: a `provider` calls can't run, or an unknown `region` | Read `detail` |
+| `404` | A version that doesn't exist, belongs to another agent, or was deleted | Check the id with [List versions](#list-versions) |
+| `409` | Delete: a call or a campaign is in progress on the agent | See [When the delete is refused](#when-the-delete-is-refused) |
+| `409` | Delete a version: it is the live one | Publish another version first |
+| `409` | Create: the `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds. See [Retry safely](#retry-safely) |
+| `422` | The body is invalid: an unknown field, `release_notes` or `release_type` without `publish: true`, a bad tool or parameter, a `config` section that isn't allowed, a `provider` calls can't run, or a webhook setting that isn't valid. A webhook test that can't run: see [Test a webhook](#test-a-webhook). A rollback that brings back a knowledge base or structured output your key may not attach. On the agent list: `limit` or `offset` is out of range. On the model and voice lists: a `provider` calls can't run, or an unknown `region` | Read `detail` |
+| `429` | Webhook test: more than 20 in a minute in your workspace | Wait for the seconds in `Retry-After` |
 | `500` | Unexpected server error. Nothing was saved or deleted | Retry; contact support if it persists |
-| `503` | Delete only: calls in progress couldn't be checked. Nothing was deleted | Retry |
+| `503` | Delete: calls in progress couldn't be checked. Create: the `Idempotency-Key` couldn't be checked. Nothing was deleted or created | Retry. On create, you can also leave the header out |
 
 ## What's Next
 

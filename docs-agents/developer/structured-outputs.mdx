@@ -17,14 +17,14 @@ A structured output is a rule for pulling one typed value out of a conversation:
 
 This API doesn't cover everything:
 
-- It doesn't link outputs to agents. Link one to a voice agent by adding its `output_id` to `config.structured_outputs_json` with the [Voice Agents API](/agents/voice-agent/api/voice-agents), or in the builder. Chat agents are linked in the builder.
+- It doesn't link outputs to agents. Link one to a voice agent with [`add_structured_outputs`](/agents/voice-agent/api/voice-agents#attach-or-detach-one-knowledge-base-or-structured-output) in the Voice Agents API, or in the builder. Chat agents are linked in the builder.
 - The library's entries can't be changed. [Duplicate](#duplicate-a-structured-output) one to get a copy you can edit.
 
 ## Prerequisites
 
 - An [API Key](/agents/developer/api-keys) with the **Structured outputs** scope.
 - The older **Voice Agent** and **Agent Creator** scopes don't give access to this API. To use an older key, edit it under **Developer → API Keys** and add the **Structured outputs** scope.
-- The key's **Agent Access** decides which structured outputs it reaches. See [Keys limited to some agents](#keys-limited-to-some-agents).
+- A key with the scope reaches every structured output in the workspace. Its **Agent Access** limits only what it may delete and test against. See [Keys limited to some agents](#keys-limited-to-some-agents).
 
 ## Authentication
 
@@ -64,20 +64,19 @@ A structured output is identified by its `output_id`, a UUID assigned when it is
 
 ## Keys limited to some agents
 
-A structured output belongs to the workspace, not to one agent, so a key set to **All Agents** reaches every structured output. A key limited to **specific agents** reaches what its agents use:
+A structured output belongs to the workspace, not to one agent, so every key with the **Structured outputs** scope reaches every structured output and the whole library. For a key limited to **specific agents**, two rules are left:
 
 | The key | Which structured outputs |
 |---|---|
-| Sees, updates, duplicates and tests | Outputs linked to one of its agents, and outputs linked to no agent. One linked only to other agents is left out of the list, and a request for it fails with `403` |
-| Creates | Any output. A new one is linked to no agent |
-| Deletes | An output whose agents are all on its list. Otherwise it's a `403`, because deleting it would take it away from them |
-| Tests against | Only calls and chats made by one of its agents |
+| Sees, creates, updates and duplicates | Any |
+| Deletes | An output whose agents are all on its list. Otherwise it's a `403` that says how many other agents use it, because deleting it would take it away from them |
+| Tests | Any output, but only against calls and chats made by one of its agents |
 
-Every agent that links an output counts, chat or voice, whether it's linked in the agent's draft or in its published version. The library isn't limited: any key with the scope reads all of it.
-
-The same key can't widen this through the [Voice Agents API](/agents/voice-agent/api/voice-agents) either: linking an output that only other agents use to one of its own agents is refused with `422`.
+Every agent that links an output counts, chat or voice, whether it's linked in the agent's draft or in its published version. An agent that has been deleted doesn't count.
 
 An update changes what every linked agent extracts, including agents outside the key's list.
+
+With this scope, the key may also link any output to its own agents, through the [Voice Agents API](/agents/voice-agent/api/voice-agents). Without it, a key limited to some agents can't link one that only other agents use: that's a `422`.
 
 ---
 
@@ -118,7 +117,7 @@ The easiest way to get a valid `schema_config` for a complicated output is to bu
 
 `GET /structured_outputs`
 
-Returns the structured outputs the key can see, newest first. The library isn't included; see [List the library](#list-the-library).
+Returns the workspace's structured outputs, newest first. The library isn't included; see [List the library](#list-the-library). While `has_more` is `true`, ask again with `offset` raised by `limit`.
 
 ### Query parameters
 
@@ -140,6 +139,7 @@ curl "https://<your-dronahq-host>/structured_outputs?limit=20" \
   "total_count": 1,
   "limit": 20,
   "offset": 0,
+  "has_more": false,
   "structured_outputs": [
     {
       "output_id": "8b0c6a52-3e1d-4c7f-9f2a-61d4e8b3c0a7",
@@ -165,7 +165,8 @@ curl "https://<your-dronahq-host>/structured_outputs?limit=20" \
 
 | Field | Description |
 |---|---|
-| `total_count` | How many structured outputs the key can see, across all pages |
+| `total_count` | How many structured outputs there are, across all pages |
+| `has_more` | `true` when there are more after this page |
 | `linked_agents_count` | How many agents link it, chat or voice, in a draft or a published version. Counts every agent in the workspace, not only the key's |
 | `created_by`, `updated_by` | Who created it and last changed it: an email for the screen, `api-key:<key name>` for this API |
 | `created_at`, `updated_at` | When, in UTC |
@@ -232,10 +233,24 @@ Then link it to a voice agent:
 curl -X PATCH https://<your-dronahq-host>/voice/agents/<agent_uuid> \
   -H "Content-Type: application/json" \
   -H "api-key: sk_your-generated-secret-here" \
-  -d '{ "config": { "structured_outputs_json": ["8b0c6a52-3e1d-4c7f-9f2a-61d4e8b3c0a7", "LSO-1"] } }'
+  -d '{ "add_structured_outputs": ["8b0c6a52-3e1d-4c7f-9f2a-61d4e8b3c0a7", "LSO-1"] }'
 ```
 
-`structured_outputs_json` is replaced whole, so send every output the agent should keep. That request needs the **Voice agents** scope as well. Add `"publish": true` for calls on your numbers and campaigns to use it straight away; until then only test calls do.
+This keeps the outputs the agent already has. The request needs the **Voice agents** scope as well. Add `"publish": true` for calls on your numbers and campaigns to use it straight away; until then only test calls do.
+
+### Retry safely
+
+If a create times out, a plain retry makes a second structured output. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one create, and retry with the same key: you get the first `201` back. [Duplicate](#duplicate-a-structured-output) takes the header too.
+
+```
+Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60
+```
+
+- **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
+- **The first request failed:** the key is free again, so the retry runs.
+- The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
 
 ---
 
@@ -296,6 +311,7 @@ Copies a structured output, or a library entry by its `LSO-` id, into a new stru
 - A workspace output's copy is named `Copy of <name>`. A library entry's copy keeps the entry's name.
 - A name over 247 characters can't be copied: with `Copy of ` in front it would pass the 255-character limit. That's a `400`; shorten the name first.
 - The copy is linked to no agent, and has a new `output_id`.
+- Send an `Idempotency-Key`, as on create: without one, a retry after a timeout makes a second copy. See [Retry safely](#retry-safely).
 
 ```bash
 curl -X POST https://<your-dronahq-host>/structured_outputs/LSO-1/duplicate \
@@ -421,7 +437,7 @@ Every error has a `detail` field, but its shape depends on the error:
 
 | `detail` is | When |
 |---|---|
-| A string, for example `"Structured output not found."` | `401` and `403` from the key or its Agent Access, `404`, `400` from a duplicate, and `400` from a test's call or chat run |
+| A string, for example `"Structured output not found."` | `401` and `403` from the key or its Agent Access, `404`, `400` from a duplicate, `400`, `409` and `503` from the `Idempotency-Key`, and `400` from a test's call or chat run |
 | An object with a `message` | `400` from the enum rules on create, update or a test's unsaved definition, and `500` |
 | An array of errors | A body that fails validation (`422`) |
 
@@ -440,13 +456,15 @@ Every error has a `detail` field, but its shape depends on the error:
 | `400` | Create, update, or a test's unsaved definition: an `enum` with no values or repeated values, or `multiple` on a type that isn't `enum`. Duplicate: the copy's name would be over 255 characters. Test: the call has no transcript, or only the agent spoke | Fix what the message names |
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
 | `403` | The key lacks the **Structured outputs** scope | Add **Structured outputs** to the key |
-| `403` | The key's **Agent Access** doesn't reach the structured output, the delete would take it from agents outside it, or the test's call or chat was made by an agent outside it | See [Keys limited to some agents](#keys-limited-to-some-agents) |
+| `403` | The delete would take the structured output from agents outside the key's **Agent Access**, or the test's call or chat was made by an agent outside it | See [Keys limited to some agents](#keys-limited-to-some-agents) |
 | `404` | No structured output with this id in the key's workspace, or a library id on a route that only takes workspace outputs. Test: no such call or chat run in the workspace | Check the id with [List structured outputs](#list-structured-outputs) or [List the library](#list-the-library) |
+| `409` | Create and duplicate: the `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds |
 | `422` | The body is invalid: an unknown or missing field, a wrong type, `ai_provider` without `ai_model`, an empty update, both or neither of `output_id` and `structured_output` on a test, or a regex output whose pattern is missing or invalid | Read `detail` |
 | `500` | Unexpected server error. `detail.message` names the action, for example `Could not create the structured output.` | Retry; contact support if it persists |
+| `503` | Create and duplicate: the `Idempotency-Key` couldn't be checked. Nothing was made | Retry, or leave the header out |
 
 ## What's Next
 
-- [Voice Agents](/agents/voice-agent/api/voice-agents): link structured outputs to an agent with `config.structured_outputs_json`
+- [Voice Agents](/agents/voice-agent/api/voice-agents): link structured outputs to an agent with `add_structured_outputs`
 - [Call Data](/agents/voice-agent/api/calls): read each call's extracted values, and find a `call_id` to test against
 - [API Keys](/agents/developer/api-keys): scopes and Agent Access

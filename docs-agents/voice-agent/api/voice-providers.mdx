@@ -13,12 +13,12 @@ The Voice Providers API lists the **text-to-speech and speech-to-text providers*
 - Pick a model for `voice_config.model` or `transcriber.model`, and see which languages it supports.
 - Bring your own provider key (Enterprise plans), rotate it, switch it off, or remove it.
 
-To pick a **voice** (`voice_config.voiceId`) or an **LLM**, use [List voices](/agents/voice-agent/api/voice-agents#list-voices) and [List LLM models](/agents/voice-agent/api/voice-agents#list-llm-models) in the Voice Agents API.
+To pick a **voice** (`voice_config.voiceId`) or an **LLM**, use [List voices](/agents/voice-agent/api/voice-agents#list-voices) and [List LLM models](/agents/voice-agent/api/voice-agents#list-llm-models) in the Voice Agents API. LLM keys are in the [LLM Providers API](/agents/voice-agent/api/llm-providers).
 
 ## Prerequisites
 
 - An [API Key](/agents/developer/api-keys) with the **Voice providers** scope. The older **Voice Agent** and **Agent Creator** scopes don't give access to this API.
-- A provider key serves **every agent** in the workspace, so only a key set to **All Agents** can change one. A key limited to some agents can read.
+- A provider key serves **every agent** in the workspace. Any key with the scope can save one or switch it on, also a key limited to some agents. Switching a key off and deleting it have one more rule: see [Delete a key](#delete-a-key).
 - Saving a key needs a plan that uses your own keys. On a plan that uses the platform's keys, calls never use yours, so Save key is refused with `403`.
 
 ## Authentication
@@ -249,6 +249,8 @@ curl -X PUT https://<your-dronahq-host>/voice/providers/elevenlabs/credentials \
 
 Switches your saved key off or back on, in every environment, as **Enable** / **Disable** does on the Voice Models screen. While it is off, calls use the platform's key if there is one. The response's `key_source` shows which.
 
+A key limited to some agents can't switch a provider's key off while a voice agent outside its list uses that provider, the same rule as [a delete](#delete-a-key). It can still switch one back on.
+
 ### Body
 
 | Field | Type | Required | Description |
@@ -271,6 +273,8 @@ curl -X PATCH https://<your-dronahq-host>/voice/providers/elevenlabs/credentials
 `DELETE /voice/providers/{provider}/credentials`
 
 Removes your saved key (Production), as **Reset configuration** does. Calls then use the platform's key if there is one, or fail. For **ElevenLabs** and **Cartesia**, this also removes the voices you added or cloned with that key.
+
+A key limited to some agents can't delete a provider's key, or switch it off, while a voice agent outside its list uses that provider, in its draft or its published version: it's a `403` that says how many do.
 
 ```bash
 curl -X DELETE https://<your-dronahq-host>/voice/providers/elevenlabs/credentials \
@@ -305,7 +309,7 @@ Every error has a `detail` field, but its shape depends on the error:
 |---|---|---|
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys** |
 | `403` | The key lacks the **Voice providers** scope (`voice_providers:read` for a GET, `voice_providers:write` for the rest) | Add **Voice providers** to the key |
-| `403` | A write with a key limited to some agents | Use a key set to **All Agents** |
+| `403` | A delete, or a switch off, by a key limited to some agents, while a voice agent outside its list uses the provider | Use a key set to **All Agents**, or move those agents to another provider first |
 | `403` | Save key on a plan that uses the platform's keys | Bringing your own key needs an Enterprise plan |
 | `404` | No provider with this id, or, on switch and delete, no saved key for it | Check the id with [List providers](#list-providers) |
 | `409` | Save key for a provider that is `coming_soon` | Wait until it is available |

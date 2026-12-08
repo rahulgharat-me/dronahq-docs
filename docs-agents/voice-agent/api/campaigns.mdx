@@ -27,7 +27,7 @@ Both place outbound calls, and picking the wrong one is the most common mistake.
 | Lives on after the calls | No | Yes — with logs, recordings, and metrics |
 | Scheduling | No | Yes, with a daily calling window |
 | Auto-retry | Per-call retry budget | Configurable retry waves and outcomes |
-| Per-contact variables | `dynamic_variables` on the request | Any CSV column, mapped in [`call_settings`](#call-settings) |
+| Per-contact variables | `dynamic_variables` on the request | Any contact field or CSV column, mapped in [`call_settings`](#call-settings) |
 | Pause / resume / stop | No | Yes |
 | Best for | Transactional, one-off calls (an OTP callback, a triggered alert) | Outreach to a list you want to measure |
 
@@ -124,9 +124,9 @@ How it behaves:
 Details worth knowing:
 
 - **Keys are scoped to your workspace.** Two workspaces can use the same key value without colliding.
-- **One namespace across endpoints.** Reusing a create's key on an append is a `409`, not two separate reservations. One logical operation, one key.
+- **One namespace across endpoints.** Reusing a create's key on an append is a `409`, not two separate reservations. One logical operation, one key. The [voice agent](/agents/voice-agent/api/voice-agents), [phone number](/agents/voice-agent/api/phone-numbers), [knowledge base](/agents/developer/knowledge-bases) and [structured output](/agents/developer/structured-outputs) creates share it.
 - **Responses stay replayable for 24 hours.**
-- **Uploaded file contents are not compared** — only the other form fields and the filename. Two different CSVs sent under one key and one filename replay the first result.
+- **Uploaded file contents are not compared** — only the other form fields and the filename. Two different CSVs sent under one key and one filename replay the first result. JSON `contacts` are compared in full.
 - **Keys are at most 255 characters**; empty or longer values are rejected with `400` rather than silently ignored.
 - **If the key store is unreachable, the request is refused with `503`** rather than run unprotected. You asked for exactly-once, so it is not quietly downgraded. Retry, or omit the header to proceed without protection.
 
@@ -138,7 +138,7 @@ Use any stable string your system can regenerate on retry — an order ID, a job
 
 `POST /voice/campaigns`
 
-Creates a campaign from a CSV of contacts. Launches immediately, or arms a schedule.
+Creates a campaign from a list of contacts, sent as JSON, as a CSV file, or both. Launches immediately, or arms a schedule.
 
 ### Headers
 
@@ -155,7 +155,8 @@ Creates a campaign from a CSV of contacts. Launches immediately, or arms a sched
 | `campaign_name` | string | Yes | 1–50 characters: letters, numbers, spaces and `- _ . , ( ) /`. Leading and trailing spaces are trimmed |
 | `agent_uuid` | string | Yes, unless duplicating | UUID of the **published** voice agent |
 | `from_phone_uuid` | string | Yes, unless duplicating | UUID of the number to dial from |
-| `csv_file` | file | Yes, unless duplicating | Contact list, up to **5 MB** and **10,000** contacts |
+| `contacts` | JSON string | One of the two, unless duplicating | An array of contact objects — see [JSON contacts](#json-contacts). Up to **5 MB** |
+| `csv_file` | file | One of the two, unless duplicating | A CSV of contacts — see [The CSV](#the-csv). Up to **5 MB** |
 | `schedule_enabled` | boolean | No | `false` (default) launches immediately. `true` requires the two fields below, which are ignored otherwise — so a campaign without a schedule has no calling window |
 | `scheduled_start_local` | string | If scheduled | Wall clock `YYYY-MM-DDTHH:mm`, **no timezone offset** — it is interpreted in the timezone below. Must not be in the past; the current minute is accepted |
 | `schedule_config` | JSON string | If scheduled | `{"timezone": "Asia/Kolkata"}`, optionally with a [`daily_window`](#calling-window). The timezone must be a **canonical IANA name** — see below |
@@ -165,6 +166,21 @@ Creates a campaign from a CSV of contacts. Launches immediately, or arms a sched
 :::caution Use canonical IANA timezone names
 Send `Asia/Kolkata`, `Asia/Ho_Chi_Minh`, `Europe/Kyiv`, `Asia/Kathmandu` — not legacy aliases such as `Asia/Calcutta`, `Asia/Saigon`, `Europe/Kiev` or `Asia/Katmandu`. Whether an alias is accepted depends on the server's timezone data, and where it is not, it fails with `400 Unknown timezone`. A name that is not a timezone at all always does. This matters for JavaScript clients in particular: `Intl.DateTimeFormat().resolvedOptions().timeZone` follows CLDR and still reports the old names on some platforms (Chrome on Windows in India returns `Asia/Calcutta`), so map it before sending.
 :::
+
+A campaign holds up to **10,000** contacts. With both `contacts` and `csv_file`, the file's contacts come first in the list. Create doesn't remove repeats: a number sent twice, in one list or across the two, is dialed twice. [Add contacts](#add-contacts) does remove them.
+
+### JSON contacts
+
+```json
+[
+  { "number": "+919876543210", "name": "Asha", "plan": "gold" },
+  { "number": "+919876543211", "alternate_number": "+918041234567" }
+]
+```
+
+Each entry is a flat object that follows [the CSV's rules](#the-csv): `number` is required, `alternate_number` is optional, and any other key is a column. Keys are trimmed and lower-cased, and keys starting with `_` are dropped. Values can be text, numbers, `true` / `false` or `null`; the agent reads them as text. An object or an array inside a contact is refused.
+
+A contact that breaks a rule fails the request with `400` naming its position, such as `Contact 2: a number is required`, and nothing is created.
 
 ### The CSV
 
@@ -185,7 +201,7 @@ Values containing a comma must be quoted (`"Doe, John"`), or the row shifts by a
 
 ### Call settings
 
-`call_settings` maps CSV columns to the agent's variables and configures auto-retry. Every endpoint that takes it uses this shape — a JSON string on the multipart endpoints, a JSON object in an edit's body.
+`call_settings` maps contact columns to the agent's variables and configures auto-retry. Every endpoint that takes it uses this shape — a JSON string on the multipart endpoints, a JSON object in an edit's body.
 
 ```json
 {
@@ -206,7 +222,7 @@ Values containing a comma must be quoted (`"Doe, John"`), or the row shifts by a
 
 | Field | Default | Description |
 |---|---|---|
-| `variables` | `[]` | One `{key, column}` per agent variable: `key` is the variable's name, `column` the CSV header — trimmed and lower-cased, as [stored](#the-csv). A key the agent does not have is dropped; edits and contact uploads name it in `warnings`. An empty cell leaves the agent's own value for that call |
+| `variables` | `[]` | One `{key, column}` per agent variable: `key` is the variable's name, `column` the contact's key or CSV header — trimmed and lower-cased, as [stored](#the-csv). A key the agent does not have is dropped; edits and contact uploads name it in `warnings`. An empty cell leaves the agent's own value for that call |
 | `transliterate_callee_names` | `false` | Stored with the campaign — the **Transliterate callee names** option on the Campaigns screen |
 | `retry_config` | `null` | Auto-retry, below. `null` or left out means no retries |
 
@@ -232,6 +248,8 @@ On an edit or a contact replace, one-off or recurring, the object you send repla
 
 ### Example request
 
+With a CSV file:
+
 ```bash
 curl -X POST https://<your-dronahq-host>/voice/campaigns \
   -H "api-key: sk_your-generated-secret-here" \
@@ -241,6 +259,22 @@ curl -X POST https://<your-dronahq-host>/voice/campaigns \
   -F "from_phone_uuid=<phone-uuid>" \
   -F "csv_file=@contacts.csv" \
   -F "schedule_enabled=false"
+```
+
+With JSON contacts, and an auto-retry that calls unanswered and busy contacts twice more, after 30 minutes on their number and then after 2 hours on their `alternate_number`:
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/campaigns \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Idempotency-Key: order-4822-campaign" \
+  -F "campaign_name=Q1 Payment Reminders" \
+  -F "agent_uuid=<voice-agent-uuid>" \
+  -F "from_phone_uuid=<phone-uuid>" \
+  -F 'call_settings={"retry_config":{"enabled":true,"retry_on":["no-answer","busy"],"max_attempts":2,"intervals_minutes":[30,120],"dial_targets":["primary","alternate"]}}' \
+  -F 'contacts=[
+    {"number": "+919876543210", "name": "Asha"},
+    {"number": "+919876543211", "alternate_number": "+918041234567"}
+  ]'
 ```
 
 Scheduling it instead, for 9:30 AM IST on 1 March:
@@ -305,12 +339,12 @@ Send `duplicate_from_campaign_uuid` to create a new campaign from a finished one
 |---|---|
 | `agent_uuid`, `from_phone_uuid` | ✅ |
 | `call_settings` | ✅ — variable mapping, auto-retry and transliteration |
-| Contacts | ✅ when you send no `csv_file` |
+| Contacts | ✅ when you send no `contacts` or `csv_file` |
 | Schedule | ❌ never — send `schedule_enabled` and the schedule fields again to schedule the copy |
 | `campaign_name` | ❌ — always required |
 
 - The source must be `completed`, `stopped` or `failed`; anything else is a `409`. It must be in your workspace and on an agent your key may use.
-- **A source without auto-retry gives back phone numbers only.** The other CSV columns are not kept by a campaign that had retries off, so its contacts come back without them — send a `csv_file` if you need them.
+- **A source without auto-retry gives back phone numbers only.** The other CSV columns are not kept by a campaign that had retries off, so its contacts come back without them — send the contacts if you need them.
 - Copied call settings are fitted to the contact list: an agent variable whose column is not in that list is left unmapped, and named in `warnings`.
 - Everything create checks still applies to the copy, including the published agent, the active number and the 10,000-contact limit. So do today's auto-retry limits: a source created when shorter retry intervals were allowed is refused with `400 Invalid call_settings` — send `call_settings` with current values.
 
@@ -334,12 +368,12 @@ curl -X POST https://<your-dronahq-host>/voice/campaigns \
   "duplicated_from": "0f2c9c1e-7a3d-4f80-9c11-2b6d5a7e91aa",
   "contacts_copied": "numbers_only",
   "warnings": [
-    "Only the phone numbers could be copied for 250 of 250 contacts: the source campaign did not keep their other columns. Send a csv_file to include them."
+    "Only the phone numbers could be copied for 250 of 250 contacts: the source campaign did not keep their other columns. Send the contacts to include them."
   ]
 }
 ```
 
-`contacts_copied` is `full` (every contact with all its columns), `partial` (some number-only), `numbers_only`, or `null` when you sent your own `csv_file`.
+`contacts_copied` is `full` (every contact with all its columns), `partial` (some number-only), `numbers_only`, or `null` when you sent your own contacts.
 
 ---
 
@@ -727,12 +761,12 @@ Adds contacts to a campaign that already exists, without replacing its list. Sam
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `csv_file` | file | One of the two | A CSV, same format as create |
-| `contacts` | JSON string | One of the two | An array of contact objects, up to **100** |
+| `contacts` | JSON string | One of the two | An array of contact objects, as on [create](#json-contacts), up to **100** per request |
 | `call_settings` | JSON string | No | The [variable mapping](#call-settings) for the new rows only. It is not saved, and its `retry_config` is ignored: the campaign's own auto-retry applies. Left out, the stored mapping is used |
 
 Both may be sent in one request. They converge on one pipeline, so nothing downstream treats them differently.
 
-Each `contacts` entry is a flat object following the [CSV rules](#the-csv): `number` is required, `alternate_number` is optional, and any other key is a column. Keys are trimmed and lower-cased, keys starting with `_` are dropped, and a value must be a single value, not an object or an array. An entry that breaks a rule fails the request with `400` naming its position, such as `Contact 2: a number is required`.
+Each `contacts` entry follows the same rules as on create — see [JSON contacts](#json-contacts).
 
 A campaign holds at most **10,000** contacts. An append that would take it past that is refused with `400` before anything changes — a live campaign is not paused for it.
 
@@ -1276,10 +1310,11 @@ Every error is a JSON body, `{"detail": …}`. `detail` is a message string writ
 | `400` | `Invalid call_settings: …` on create, a contact upload or an append | See [Call settings](#call-settings) |
 | `400` | `The phone-number columns cannot be changed …` on an edit | Send the `mobile_number` / `alternate_number` entries back unchanged, or [replace the contacts](#replace-contacts) |
 | `400` | `Outbound phone number is inactive`, or the number's telephony credentials or the agent's AI providers failed the pre-check | The message says which. Fix it and retry |
-| `400` | More than 10,000 contacts in the CSV, or an append that would take the campaign past 10,000 | Split the list across campaigns |
-| `400` | `CSV file too large (max 5MB)` | Split the list across campaigns |
-| `400` | Neither `csv_file` nor `contacts` on an append, a `contacts` entry that breaks [the rules](#add-contacts), or every contact a duplicate | Send at least one new, well-formed contact |
-| `400` | A create without `agent_uuid`, `from_phone_uuid` or `csv_file`, or a duplicate whose source has no contacts to copy | Send the missing field, or a `csv_file` for the duplicate |
+| `400` | More than 10,000 contacts on a create, in the CSV or the JSON or both together, or an append that would take the campaign past 10,000 | Split the list across campaigns |
+| `400` | `CSV file too large (max 5MB)`, `contacts is too large (max 5MB)` or `Part exceeded maximum size of 5120KB.` | Split the list across campaigns |
+| `400` | A `contacts` entry that breaks [the rules](#json-contacts), on create or an append | The message gives its position. Fix it and retry |
+| `400` | Neither `csv_file` nor `contacts` on an append, or every contact a duplicate | Send at least one new contact |
+| `400` | A create without `agent_uuid`, `from_phone_uuid` or any contacts, or a duplicate whose source has no contacts to copy | Send the missing field, or the contacts for the duplicate |
 | `400` | Empty or over-long `Idempotency-Key` | Use a non-empty value of at most 255 characters |
 | `400` | `Unknown field(s): …` on a campaign edit, or a recurring campaign's create or edit — `allocated_slots` and `clear_allocation` included | Remove the named fields; reserved slots can't be set through the API |
 | `401` / `403` | Auth failure on the API key — including an edit that moves the campaign to an agent the key may not use | A missing or unknown key is a `401` and isn't logged. Otherwise see the error-code chip in [Request Logs](/agents/developer/request-logs) (`disabled`, `expired`, `scope_denied`, `agent_denied`) |
@@ -1307,8 +1342,9 @@ The key's permissions are checked against the campaign's voice agent, so if that
 | Past runs on a recurring campaign's detail | **50** — list campaigns with `series_uuid` for the rest |
 | Call note | **2,000 characters** |
 | CSV upload size | **5 MB** |
-| Contacts per campaign | **10,000** — per CSV, and in total after appends |
-| Contacts per `contacts` JSON array | **100** — use `csv_file` for longer lists |
+| `contacts` JSON size on create | **5 MB** |
+| Contacts per campaign | **10,000** — on create, and in total after appends |
+| Contacts per `contacts` JSON array on an append | **100** — use `csv_file` for longer lists |
 | Campaigns per page | **200** |
 | Attempts per page | **500** (default 100) |
 | Idempotency key length | **255 characters** |
