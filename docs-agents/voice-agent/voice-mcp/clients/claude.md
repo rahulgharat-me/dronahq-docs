@@ -27,7 +27,7 @@ Opens the Claude desktop app on Connectors and copies the server URL.
 </TabItem>
 <TabItem value="web" label="Claude Web">
 
-<ClaudeConnect mode="web" url="https://mcp.dronahq.com/voice/mcp" name="DronaHQ Voice" />
+<ClaudeConnect mode="web" url="https://mcp.dronahq.com/voice/mcp" name="DronaHQ Communications" />
 
 Opens claude.ai with Add custom connector filled in.
 
@@ -44,7 +44,7 @@ On Team and Enterprise plans, an Owner must add the connector first. See [Team a
 ### Individual plans
 
 1. Go to Customize > Connectors, select Add, then Custom > Web.
-2. Enter DronaHQ Voice as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Continue.
+2. Enter DronaHQ Communications as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Continue.
 3. Select Connect, then sign in with your DronaHQ account in the browser.
 
 ### Team and Enterprise plans
@@ -52,8 +52,14 @@ On Team and Enterprise plans, an Owner must add the connector first. See [Team a
 Members can't add a custom connector themselves. An Owner adds it for the organization:
 
 1. Go to Organization settings > Connectors, select Add, then Custom. If Claude asks for the connector type, choose Web.
-2. Enter DronaHQ Voice as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Add.
-3. Each member then goes to Customize > Connectors, finds DronaHQ Voice (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
+2. Enter DronaHQ Communications as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Add.
+3. Each member then goes to Customize > Connectors, finds DronaHQ Communications (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
+
+## Interactive cards
+
+On claude.ai and in Claude Desktop, calls and campaigns show as interactive cards in the conversation: forms to start calls and campaigns, and live cards with Listen, End call, and campaign controls. See [Interactive cards in Claude](../overview.md#interactive-cards-in-claude).
+
+While a card is open, Claude can mark a custom connector **Unverified**. That is Claude's label for a connector added by URL. It doesn't change what the connector can do.
 
 ## Claude Code
 
@@ -62,6 +68,8 @@ claude mcp add --transport http dronahq-voice https://mcp.dronahq.com/voice/mcp
 ```
 
 Then run `/mcp` in a Claude Code session, select `dronahq-voice`, and choose Authenticate.
+
+Claude Code shows text replies, not interactive cards.
 
 ## Verify the connection
 

@@ -9,7 +9,9 @@ The DronaHQ Voice MCP server exposes your voice agents as tools via the Model Co
 
 Use this server to connect your AI workflows to real-world telephony, automate voice tasks, and build richer conversational agents.
 
-Looking to give a DronaHQ agent access to external MCP tools instead? See Tools Overview.
+In Claude, the connector is named **DronaHQ Communications**. Claude also shows calls and campaigns as [interactive cards](#interactive-cards-in-claude) that update by themselves.
+
+Looking to give a DronaHQ agent access to external MCP tools instead? See [Tools Overview](../../getting-started/tools-overview.mdx).
 
 Connect your assistant or coding agent directly to the hosted MCP server using its native MCP settings.
 
@@ -49,6 +51,8 @@ The DronaHQ Voice MCP server exposes the tools below, grouped by area. Tools dec
 | `create_voice_agent` | Create a voice agent as a draft from instructions, tools, and config. Set publish to make it usable by phone numbers, dispatch, and campaigns |
 | `update_voice_agent` | Change a voice agent's draft: name, instructions, tools, config, variables, knowledge bases, and structured outputs. Set publish to publish |
 | `delete_voice_agent` | Permanently delete a voice agent. Its phone numbers are unlinked |
+| `duplicate_voice_agent` | Copy a voice agent's draft into a new, unpublished agent. Knowledge bases and structured outputs are shared, phone numbers are not copied |
+| `test_agent_webhook` | Send one sample request to the draft's pre-call or post-call webhook. No call is placed and nothing is billed |
 | `get_voice_agent_config_schema` | Get the JSON Schema for an agent's config, one section at a time |
 | `list_agent_variables` | List the variables on a voice agent's draft. Values are masked |
 | `set_agent_variable` | Create an agent variable, or replace its value, on the draft |
@@ -57,6 +61,15 @@ The DronaHQ Voice MCP server exposes the tools below, grouped by area. Tools dec
 Changes to an agent are saved to its draft. Publish the agent before phone numbers, dispatch, and campaigns use the change.
 
 Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the greeting, and webhook settings.
+
+### Agent versions
+
+| Tool | Description |
+|---|---|
+| `list_agent_versions` | List a voice agent's versions, newest first, and which one calls run now |
+| `get_agent_version` | Get one version's instructions, tools, variables, and config. Pass query to return only part of it |
+| `rollback_voice_agent` | Replace the draft with an earlier version. Set publish to make it live, for example to undo a bad publish |
+| `delete_agent_version` | Permanently delete a version. The version calls run now can't be deleted |
 
 ### Knowledge bases
 
@@ -74,6 +87,7 @@ Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the g
 | `delete_knowledge_base_qa` | Permanently delete a Q&A entry |
 | `upload_knowledge_base_files` | Upload up to 5 files (txt, md, pdf, doc, docx, xls, xlsx, png, jpeg, jpg, webp; 10 MB each) |
 | `delete_knowledge_base_file` | Permanently delete an uploaded file |
+| `search_knowledge_base` | Search a knowledge base the way an agent's lookup does, to tune its settings before you attach it. Uses workspace AI credits |
 
 ### Structured outputs
 
@@ -100,6 +114,13 @@ Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the g
 | `delete_phone_number` | Permanently delete a phone number. Unlink it first |
 | `link_phone_number` | Link a number to a voice agent for inbound or outbound calls |
 | `unlink_phone_number` | Detach voice agents from a number |
+| `list_sip_trunks` | List the workspace's SIP trunks with their gateway and the numbers on each. Passwords are never shown |
+| `get_sip_trunk` | Get one SIP trunk by sip_trunk_uuid |
+| `create_sip_trunk` | Add a SIP trunk for `sip` phone numbers to call over. Its credentials are checked when the first number is added |
+| `update_sip_trunk` | Change a SIP trunk. Numbers that use it get the change |
+| `delete_sip_trunk` | Permanently delete a SIP trunk. Delete its phone numbers first |
+
+To add a SIP number, create its SIP trunk first, then add the number with provider `sip` and the trunk's `sip_trunk_uuid`.
 
 ### Voice providers
 
@@ -110,6 +131,18 @@ Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the g
 | `set_voice_provider_credentials` | Save or update the workspace's own key for a provider and switch it on |
 | `set_voice_provider_enabled` | Turn the workspace's saved key for a provider on or off |
 | `delete_voice_provider_credentials` | Permanently remove the workspace's saved key for a provider |
+
+### LLM providers
+
+| Tool | Description |
+|---|---|
+| `list_llm_providers` | List language-model providers and whether the workspace can use each: a managed key, its own key, or none |
+| `get_llm_provider` | Get a provider's models and the workspace's saved key, with secrets redacted |
+| `set_llm_provider_credentials` | Save or update the workspace's own key for a provider and switch it on. Most keys are checked with the provider first |
+| `set_llm_provider_enabled` | Turn the workspace's saved key for a provider on or off |
+| `delete_llm_provider_credentials` | Permanently remove the workspace's saved key for a provider |
+
+An LLM key belongs to the workspace, not to one agent. Chat agents, knowledge bases, structured outputs, and the agent builder's copilot use it too.
 
 ### Models and voices
 
@@ -130,6 +163,7 @@ Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the g
 | `get_call_structured_output` | Get only the data the agent extracted from a call |
 | `get_call_latency` | Get a call's latency metrics |
 | `get_call_cost` | Get what a call cost in credits, in total and by component |
+| `get_call_actions` | List what was done to a call through its live controls (say, context, mute, transfer, end), whether from a card, the chat, the app, or the API |
 
 ### Live calls
 
@@ -149,12 +183,13 @@ Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the g
 | `dispatch_outbound_calls` | Place outbound calls with a voice agent, one per destination number in E.164 format. Returns a dispatch_id |
 | `get_dispatch_status` | Get a dispatch's progress: counts, plus each call's status, attempts, error, and call_id |
 | `cancel_dispatch_calls` | Cancel calls that have not started dialing. Calls already dialing or live are not stopped |
+| `place_test_call` | Place one call on a voice agent's unpublished draft, to your own phone. Returns a dispatch_id |
 
 `dispatch_outbound_calls` dials real people and uses workspace credits. A successful response means the calls were queued, not that the conversations finished.
 
 Reuse the same `idempotency_key` when you retry, so calls are not placed twice.
 
-Set `agent_version` to `draft` to test an unpublished change.
+`dispatch_outbound_calls` always runs the agent's published version. To hear an unpublished change, use `place_test_call`. It is a real, billed call.
 
 ### Campaigns
 
@@ -187,6 +222,18 @@ Set `agent_version` to `draft` to test an unpublished change.
 | `pause_recurring_campaign` | Stop creating runs. Reversible |
 | `resume_recurring_campaign` | Start creating runs again |
 | `end_recurring_campaign` | End a recurring campaign for good |
+
+### Interactive cards
+
+| Tool | Description |
+|---|---|
+| `prepare_calls` | Open the call form for one number or a list. You pick the voice agent and start the calls in the form |
+| `prepare_test_call` | Open the call form for one test call of an agent's draft to your own phone |
+| `prepare_campaign` | Open the new-campaign form for a contact list. You pick the agent and the number to call from, and start it in the form |
+| `show_call` | Show a call as a live card. Other clients get its live status as text |
+| `show_campaign` | Show a campaign as a live card. Other clients get its summary as text |
+
+These tools write nothing. In a client without cards, the client confirms the agent and the numbers with you in the chat instead, then places the calls or creates the campaign. See [Interactive cards in Claude](#interactive-cards-in-claude).
 
 ### VocaLoop: Account
 
@@ -300,14 +347,71 @@ Set `agent_version` to `draft` to test an unpublished change.
 | `get_credit_ledger` | List what used credits, newest first |
 | `list_purchases` | List credit purchases and their state |
 
+## Interactive cards in Claude
+
+In Claude on the web and in Claude Desktop, call and campaign tools show a card in the conversation. The card updates by itself and has its own buttons. Clients that don't show interactive cards get the same information as text.
+
+### Requests that open a card
+
+| You ask Claude to | Tool | What you see |
+|---|---|---|
+| Call one number or a list now | `prepare_calls` | A call form with the numbers. Pick the voice agent, and the number to call from if the agent has no number of its own, then select **Start**. The card then follows the calls |
+| Test an agent's draft on your own phone | `prepare_test_call` | The same form, for one test call of the agent's draft. Claude asks for your number first |
+| Run a campaign, call at a set time or within calling hours, or call a list where each contact has their own details | `prepare_campaign` | A campaign form with the contacts. Pick the agent and the number to call from, then select **Start**. The card then shows the campaign |
+| Watch or listen to a call | `show_call` | The call's card |
+| See how a campaign is doing | `show_campaign` | The campaign's card |
+
+Above 10 numbers, the call form suggests a campaign instead. More than 500 numbers always go to the campaign form. The form leaves out numbers that aren't in international format (`+` and the country code) and names them.
+
+`dispatch_outbound_calls`, `place_test_call`, `create_campaign`, `duplicate_campaign`, and `launch_campaign` also show the call or campaign card when Claude runs them.
+
+### The call card
+
+In the conversation, the card shows the call's status and timer, with **Listen** and **End call**. **Listen** plays the call's live audio with captions. Once the call ends, the card shows how long it lasted, why it ended, and the credits it used, with **Open details**.
+
+Select the card's expand button to see everything:
+
+- The live transcript.
+- The controls the call allows: **Say**, **Add context**, **Transfer**, **Mute agent** on web calls, and **End call** with an optional goodbye line.
+- **Done on this call**: every action sent to the call, from the card, the chat, the app, or the API.
+- Each call of a batch, with **Cancel** for calls not dialed yet.
+- **Call again** once the call is over, with the same agent, number, and variables.
+- The call's details: summary, recording, transcript, structured outputs, latency, and cost.
+
+A test call's card says that it runs the agent's draft, and **Call again** places another test call.
+
+### The campaign card
+
+In the conversation, the card shows the campaign's status and call counts, with the actions the campaign allows now: **Pause**, **Resume**, **Stop**, or **Cancel**. Expanded, it shows every count, the list of calls, and each call's details.
+
+### WhatsApp after a call
+
+When VocaLoop's WhatsApp channel is on in your workspace:
+
+- The call form has a **WhatsApp (VocaLoop)** switch, with **Send the call summary on WhatsApp after the call** and **Follow up on WhatsApp if the call isn't answered**. The card sends them through the VocaLoop project you pick, using VocaLoop credits. Keep the chat open until they're sent, because the card is what sends them. The card doesn't send by itself more than 30 minutes after a call ends; select **Send now** in the expanded card instead.
+- **Follow up on WhatsApp** shows on a call nobody answered, and in the campaign's list of calls for contacts nobody reached. It puts a message about the call in Claude's message box. Send it, and Claude drafts the WhatsApp message and asks you before sending it.
+
+Test calls get no WhatsApp. The card doesn't show replies.
+
+### Expand and the side panel
+
+The card's expand button opens it in Claude's side panel. Where the side panel isn't available, the card opens full screen. Where it is, Claude also shows its own expand button above the card, and both do the same.
+
+### What Claude is told
+
+Claude isn't told what you select in a card. If you end a call or pause a campaign from a card, Claude sees the change the next time it reads the call or campaign. `get_call_actions` lists everything done on a call, including from a card. Calls started from a form show in `list_calls` a few minutes after they end, and campaigns in `list_campaigns`.
+
+The cards also use `get_listen_seat`, `get_call_recording_link`, and `get_campaign_summary`. Claude doesn't use these itself, and some other clients list them.
+
 ## Call safeguards
 
 Several tools place calls or send messages to real people. Apply these controls before you use the server with live numbers.
 
 - **Approve write tools, allow read-only tools.** Set your client to ask before it runs any write or delete tool, and to run read-only tools without a prompt.
-- **Treat contact tools as live actions.** `dispatch_outbound_calls`, `launch_campaign`, `send_whatsapp_form`, `send_whatsapp_loop`, and `send_secure_link` reach real people.
+- **Expect cards to confirm for themselves.** Claude doesn't ask before a tool that a card runs, so the card asks you instead: **Start** in a form, **End call**, **Cancel**, **Pause**, **Stop**, and **Call again** each need a confirm in the card.
+- **Treat contact tools as live actions.** `dispatch_outbound_calls`, `place_test_call`, `create_campaign`, `duplicate_campaign`, `launch_campaign`, `create_recurring_campaign`, `send_whatsapp_form`, `send_whatsapp_loop`, and `send_secure_link` reach real people.
 - **Treat live-call tools as interventions.** `transfer_live_call`, `end_live_call`, `speak_on_live_call`, and `mute_on_live_call` change a conversation in progress.
-- **Limit credential tools.** `set_voice_provider_credentials`, `set_vendor_key`, and `set_channel_credentials` handle secrets. Keep them out of shared or unattended sessions.
+- **Limit credential tools.** `set_voice_provider_credentials`, `set_llm_provider_credentials`, `create_sip_trunk`, `add_phone_number`, `set_vendor_key`, and `set_channel_credentials` handle secrets. Keep them out of shared or unattended sessions.
 - **Review before you delete.** `delete_*` tools remove agents, numbers, projects, and knowledge base content.
 - **Disclose that the caller is an AI.** Set the agent's greeting so the first message says an AI assistant is calling, and on whose behalf.
 - **Test with your own number first.** Use a number you control until the full flow works.
@@ -324,7 +428,7 @@ The client then works through the setup using the agent, phone number, and campa
 1. Creates a voice agent from the sheet and your instruction.
 2. Connects the agent to a verified calling number on your telephony provider, such as Plivo.
 3. Shows a sample conversation so you can approve the tone before anything goes live.
-4. Schedules the run for the permitted calling window.
+4. Schedules the run for the permitted calling window. In Claude, this opens the campaign form: check the agent, the number to call from, and the start time, then select **Start**.
 
 Once the calls have run, ask the client for results instead of waiting for a report:
 
@@ -355,19 +459,37 @@ No. `dispatch_outbound_calls` queues the calls. Use `get_dispatch_status` to tra
 
 ### Can I use the MCP server in CI or other headless automation?
 
-OAuth sign-in needs a person to approve it in a browser. For unattended jobs, call the Outbound Call Dispatch API directly with an API key.
+OAuth sign-in needs a person to approve it in a browser. For unattended jobs, call the [Outbound Call Dispatch](../api/dispatch.mdx) API directly with an [API key](../../developer/api-keys.mdx).
 
 ### Do I need to build my own MCP tool for outbound calls?
 
 No. The hosted server already exposes dispatch, campaign, live-call, and reporting tools.
 
+### How do I test a change before publishing it?
+
+Ask for a test call. `prepare_test_call` (in Claude) or `place_test_call` calls your own phone with the agent's draft. Dispatches and campaigns always run the published version.
+
 ### Sign-in fails or keeps asking me to authenticate
 
 Clear the saved authentication for `dronahq-voice` in your client and connect again. Make sure you can sign in to DronaHQ with the same account.
 
+### A voice agent I expected isn't listed
+
+You choose which voice agents the connection may use when you sign in. To change them, go to DronaHQ Agents > Developers > Manage OAuth Apps and select Change access. Then ask your client to list your voice agents again.
+
+### No card shows in the conversation
+
+Cards need a client that shows interactive connectors, such as Claude on the web or in Claude Desktop. Other clients get text replies. If Claude says it opened a form and you don't see one, tell Claude. It then confirms the details with you in the chat.
+
+### Expand opens full screen, not the side panel
+
+Claude's side panel isn't available in every organization or conversation, and a narrow window opens full screen too. The card works the same either way.
+
 ## References
 
-- Outbound Call Dispatch
-- Tools Overview
-- API Keys
-- Model Context Protocol
+- [Outbound Call Dispatch](../api/dispatch.mdx)
+- [Tools Overview](../../getting-started/tools-overview.mdx)
+- [API Keys](../../developer/api-keys.mdx)
+- [Model Context Protocol](https://modelcontextprotocol.io)
+- [Privacy policy](https://www.dronahq.com/privacy/)
+- Support: [inquiries@dronahq.com](mailto:inquiries@dronahq.com)
