@@ -1,5 +1,58 @@
 [
+   {
+    "timestamp": 1796103483000,
+    "tags": [
+      "Self-Hosted",
+      "3.12.2-edge"
+    ],
+    "heading": "Version 3.12.2-edge",
+    "cards": [
+      {
+        "title":"Added",
+        "type":"added",
+        "points":["Added support for vibe coding"
+]
+      }
+    ]
+  },
+   {
+    "timestamp": 1796017083000,
+    "tags": [
+      "Self-Hosted",
+      "3.12.1-edge"
+    ],
+    "heading": "Version 3.12.1-edge",
+    "cards": [
+      {
+        "title":"Added",
+        "type":"added",
+        "points":["Added detailed logging for end-user portal SSO login, with an SSO_DEBUG environment variable to enable verbose diagnostics.", "Added APIs to update application package versions and retrieve plugin IDs."
+]
+      }
+    ]
+  },
   {
+    "timestamp": 1795585083000,
+    "tags": [
+      "Self-Hosted",
+      "3.12.0-edge"
+    ],
+    "heading": "Version 3.12.0-edge",
+    "cards": [
+      {
+        "title":"Added",
+        "type":"added",
+        "points":["Added support for SSO user creation through the Users REST API and enhanced user management functionality."]
+      
+      },
+      {
+        "title":"Enhancements ",
+        "type":"improved",
+        "points":["Enhanced JSON parsing in Automation's parseJsQueryString to handle trimmed strings and preserve original data types.", "Enhanced Automation log history filtering by setting the default date range to today."]
+      }
+    ]
+  },
+   {
     "timestamp": 1793251170000,
     "tags": [
       "Self-Hosted",
