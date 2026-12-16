@@ -205,7 +205,7 @@ Any client that supports remote MCP servers over HTTP can connect. Add the **Ser
 </Tabs>
 
 <figure>
-  <Thumbnail src="/img/dronahq-mcp/drawer-client-tabs.png" alt="Client setup tabs in the drawer" />
+  <Thumbnail src="/img/dronahq-mcp/drawer-client-tab2.png" alt="Client setup tabs in the drawer" height="700px" />
   <figcaption align="center"><i>Client setup tabs in the drawer</i></figcaption>
 </figure>
 
