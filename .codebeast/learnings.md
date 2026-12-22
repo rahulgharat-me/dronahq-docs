@@ -1,6 +1,7 @@
 # Repo learnings
 
 ## Gotchas
+- The /all-changelog route crashes client-side ('This page crashed.') in the served production build even on an unchanged tree. SSR emits only the page shell; all-changelog.tsx fetches /files/changelogData.json in a useEffect and renders ChangelogCard client-side, so the failure surfaces after hydration. The backing changelogData.json still serves 200 and is intact — verify changelog content via the JSON file, not the rendered page.
 - `yarn` is NOT on PATH and the pinned release binary is NOT committed: `.yarnrc.yml`
   sets `yarnPath: .yarn/releases/yarn-3.2.4.cjs`, but that file is absent from a clean
   checkout (`.gitignore` un-ignores `.yarn/releases`, yet nothing was committed there).
