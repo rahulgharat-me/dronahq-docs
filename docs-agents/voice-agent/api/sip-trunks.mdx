@@ -237,7 +237,7 @@ curl -X PATCH https://<your-dronahq-host>/voice/sip_trunks/9f3c2a71-5d4e-4b8a-a6
 | Field | Description |
 |---|---|
 | `changed` | The fields this request changed. Empty when everything sent was already that, and then nothing is saved. `auth_password` is listed whenever one is sent |
-| `synced` | `true` when the telephony service took the change; `false` when no number uses the trunk yet |
+| `synced` | `true` when the telephony service took the change. `false` when no number uses the trunk yet, so the change was only saved, and also when `changed` is empty |
 | `sip_trunk` | The trunk now, in the shape of an item of [List trunks](#list-trunks) |
 
 ---

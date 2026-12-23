@@ -1,14 +1,14 @@
 ---
 sidebar_position: 3
-title: "DronaHQ Triggers"
+title: "Ready Triggers"
 slug: "dronahq-triggers"
 ---
 
 import Thumbnail from '@site/src/components/Thumbnail';
 
-# DronaHQ Triggers
+# Ready Triggers
 
-DronaHQ supports **145+ triggers** from major platforms and services. These triggers allow your agents to respond to events from various applications and services automatically.
+Ready Triggers connect your agents to **145+ platforms and services**. In the app, you find them in the **Ready Triggers** tab of **Add Trigger**. These triggers allow your agents to respond to events from various applications and services automatically.
 
 > **Quick Start**
 > 
@@ -18,15 +18,15 @@ DronaHQ supports **145+ triggers** from major platforms and services. These trig
 > 4. Choose the event
 > 5. Your agent starts running automatically
 
-## What Are DronaHQ Triggers?
+## What Are Ready Triggers?
 
-DronaHQ Triggers are **platform-specific integrations** that connect your AI agents directly to popular services like Gmail, Slack, GitHub, Salesforce, and many more. When an event occurs in one of these platforms, your agent automatically activates and processes the event.
+Ready Triggers are **platform-specific integrations** that connect your AI agents directly to popular services like Gmail, Slack, GitHub, Salesforce, and many more. When an event occurs in one of these platforms, your agent automatically activates and processes the event.
 
-Think of DronaHQ Triggers as **bridges** between your favorite tools and your AI agent. Instead of manually checking for updates or building custom webhooks, these triggers handle the integration for you.
+Think of Ready Triggers as **bridges** between your favorite tools and your AI agent. Instead of manually checking for updates or building custom webhooks, these triggers handle the integration for you.
 
-## Why Use DronaHQ Triggers?
+## Why Use Ready Triggers?
 
-DronaHQ Triggers enable **seamless automation** across your entire tech stack:
+Ready Triggers enable **seamless automation** across your entire tech stack:
 
 - **No-code integration**: Connect to 145+ platforms without writing code
 - **Real-time automation**: Agents respond instantly to events as they happen
@@ -34,7 +34,7 @@ DronaHQ Triggers enable **seamless automation** across your entire tech stack:
 - **Easy setup**: Authenticate once and configure event triggers in minutes
 - **Reliable delivery**: Built-in error handling and retry mechanisms
 
-## How DronaHQ Triggers Work
+## How Ready Triggers Work
 
 1. **Connect your platform account**
    - Authenticate with the service (Gmail, Slack, GitHub, etc.)
@@ -61,7 +61,7 @@ Each trigger execution is **independent and isolated**, ensuring reliable perfor
 
 ## Trigger Types: Polling vs Real-Time
 
-DronaHQ triggers use two mechanisms to detect events:
+Ready Triggers use two mechanisms to detect events:
 
 - **Polling triggers**: Check for changes at regular intervals (e.g., every minute, every 5 minutes). These are reliable and work with most platforms, but may have a slight delay between when an event occurs and when your agent is notified.
 - **Real-time triggers**: Uses webhooks to receive instant notifications when events occur. These provide immediate responses but require the platform to support webhook callbacks.
@@ -82,10 +82,10 @@ DronaHQ automatically manages reliability, retries, and deduplication for both t
 An agent can have **one or multiple triggers**.
 
 ### Steps to Add a Trigger
-1. Open your agent
-2. Click **Add Trigger → DronaHQ Triggers**
-3. Select one or more trigger types
-4. Click **Add Triggers**
+1. Open your agent and click **Triggers** in the left menu
+2. Click **Add Trigger**, then open the **Ready Triggers** tab
+3. Select one or more triggers. Use **Search** to find a platform
+4. Click **Add Triggers**. The button shows how many triggers you selected
 
 Each selected trigger becomes a **new entry point** to the same agent logic.
 
@@ -109,7 +109,7 @@ This entire flow happens automatically—no manual intervention needed. The trig
 
 ## Limitations
 
-When working with DronaHQ Platform Triggers, please be aware of the following limitations:
+When working with Ready Triggers, please be aware of the following limitations:
 
 ### Triggers Cannot Be Edited Once Saved
 
@@ -132,7 +132,7 @@ This limitation prevents duplicate event processing and ensures each trigger con
 
 ---
 
-## Available DronaHQ Triggers
+## Available Ready Triggers
 
 Browse the complete list of platform triggers organized by category:
 
@@ -418,7 +418,7 @@ Use this quick guide to choose the right trigger:
 
 ## Can an Agent Have Multiple Triggers?
 
-Yes ✅
+Yes.
 
 A single agent can:
 - Run on a schedule
@@ -427,6 +427,7 @@ A single agent can:
 - Monitor Gmail, Outlook, or Slack
 - Track GitHub, Jira, or Linear events
 - Process Salesforce, HubSpot, or Stripe events
+- Be called as a tool by your other agents, with the [Agents trigger](/agents/getting-started/agents-as-tools#make-an-agent-callable)
 - And much more...
 
 All triggers share the **same agent instructions and tools**.

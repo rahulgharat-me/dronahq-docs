@@ -33,7 +33,7 @@ Programmable AI workers capable of planning and performing tasks using tools.
 Actions the agent can call—e.g., database queries, REST APIs, GPT models, DronaHQ actions, automations.
 
 #### **3. Memory**
-Store intermediate results, context, or conversation history.
+Store intermediate results, context, or conversation history. See [Memory](/agents/getting-started/memory).
 
 #### **4. Workflows**
 Multi-step logic where agents can be embedded as steps.
@@ -54,30 +54,33 @@ Before you start:
 3. Configure the basic properties:
    - Agent Name
    - Agent Description
-   - Model (OpenAI, Gemini, Anthropic)
+   - Model (OpenAI, Gemini, Anthropic). See [Models](/agents/getting-started/models).
+
+You can also describe the agent you want in the **Meet Artisan** box at the top of the Agents page, and [Artisan](/agents/getting-started/artisan) builds it for you. For the Agents page itself (folders, templates, filters), see [Agent Lists](/agents/workspace/agent-lists).
+
+This guide builds a chat agent. To build a voice agent, see [Voice Agent Builder](/agents/voice-agent/builder/overview).
 
 ## Step 2: Add Tools to Your Agent
 Tools allow your agent to execute real tasks.
 1. Click **+ Add Tools**
-2. Choose tools from available list under - DronaHQ Tools, Connector Library, Automations, Code, MCP etc
+2. Choose tools from available list under - Ready Tools, Connector Library, Automations, Code, MCP etc
 3. Configure Account for selected tool if not already configured using Edit option -> Add Account (under Environment section).
 
 ### Types of Tools
-- **DronaHQ Tools** – Ready Integrations to 3rd party services like Gmail, Github, Slack, Notion, Google Sheets etc.
+- **Ready Tools** – Ready Integrations to 3rd party services like Gmail, Github, Slack, Notion, Google Sheets etc.
 - **Connector Library** – Connectors configured in your Account.
-- **Connector Query** – Use and Add Query for Connectors configured in your Account.
-- **Automations** (Coming Soon) – Connect with your automations .
-- **Code** – Write Python or Javascript code to be executed.
+- **Automations** – Connect with your automations.
+- **Code** – Write Python or Javascript code to be executed, or call an HTTP endpoint with the [REST API tool](/agents/getting-started/rest-api-tool).
 - **MCP** – Integrate with your MCP servers in your account.
-- **Agent** (Coming Soon) – write custom logic/functions.
-- **Inbuilt Tools** – Inbuilt tools such as Websearch, Time, Calculator.
+- **Agents** – Add other published agents as tools, so this agent can hand tasks to them. An agent shows up here once its **Agents** trigger is turned on. See [Agents as Tools](/agents/getting-started/agents-as-tools).
+- **Inbuilt Skills** – Inbuilt tools such as Websearch, Time, Calculator.
 
-The agent will now call these tools using natural language instructions.
+The agent will now call these tools using natural language instructions. For every tool type, see [Tools Overview](/agents/getting-started/tools-overview).
 
 ## Step 3: Configure Instruction
 - Write down in details how your agent should execute for the given user instruction describing how the above added tools to be used.
-- Add Knowledge Base in case you want to perform RAG operation on Webpages, PDFs or any other Text files.
-- Use Keywords in instructions like {{currentuser.email}}, {{currentuser.groups}} etc to personalize the instructions specific to end user.
+- Add Knowledge Base in case you want to perform RAG operation on Webpages, PDFs or any other Text files. See [Knowledge Base](/agents/getting-started/knowledge-base).
+- Use Keywords in instructions like `{{current_user.email}}`, `{{current_user.groups}}` etc to personalize the instructions specific to end user.
 
 ## Step 4: Test Your Agent
 1. Go to **Playground**.
@@ -90,7 +93,7 @@ The agent will now call these tools using natural language instructions.
    - Model reasoning
 
 ## Step 5: Publish Your Agent
-Once you are satisfied with the Agent's working in playground for different prompts, You can publish your Agent. After publish, you can access the Agent as a standalone chatbot, embed in DronaHQ App or your website or integrate in any of your Automation.
+Once you are satisfied with the Agent's working in playground for different prompts, You can publish your Agent. When you click **Publish**, choose a **Release type** (Major, Minor or Patch, which sets the new version number) and enter **Release notes** that describe the changes. Both are required. After publish, you can access the Agent as a standalone chatbot, embed in DronaHQ App or your website or integrate in any of your Automation. Before you share it, see [Before You Share](/agents/getting-started/share-and-access-overview/public-access#before-you-share).
 
 ## Observability
 DronaHQ provides:

@@ -55,7 +55,7 @@ Call endpoints are served at the **root** of your DronaHQ host — `https://<you
 :::
 
 :::warning This is a server-to-server API
-Browsers cannot call these endpoints directly: the `api-key` header is not on the CORS allow-list, so a request from browser JavaScript fails its preflight. Call the API from your backend and never ship an API key to a browser or mobile client — a key is a workspace-wide secret. This applies to the recording endpoint too: proxy the audio through your own server rather than pointing an `<audio>` tag at it, or use the keyless [recording link](/agents/voice-agent/api/recording-link) from the post-call webhook.
+Browsers cannot call these endpoints from your own site: cross-origin requests are accepted only from DronaHQ's own app origins, so a request from your page's JavaScript fails its CORS check. Call the API from your backend and never ship an API key to a browser or mobile client — a key is a workspace-wide secret. This applies to the recording endpoint too: proxy the audio through your own server rather than pointing an `<audio>` tag at it, or use the keyless [recording link](/agents/voice-agent/api/recording-link) from the post-call webhook.
 :::
 
 ## Endpoints
@@ -71,8 +71,10 @@ Browsers cannot call these endpoints directly: the `api-key` header is not on th
 | `GET` | `/voice/calls/{call_id}/latency` | [Get latency](#get-latency) — the **Latency Summary** tab |
 | `GET` | `/voice/calls/{call_id}/cost` | [Get cost](#get-cost) — the **Call Cost** tab |
 | `GET` | `/voice/calls/{call_id}/recording` | [Download recording](#download-recording) — the audio player |
+| `GET` | `/voice/calls/{call_id}/recording_link` | [Get recording link](#get-recording-link) — the keyless link the post-call webhook sent |
+| `GET` | `/voice/calls/{call_id}/actions` | [Get actions](#get-actions) — the commands sent to the call through live call control |
 
-The per-call endpoints map one-to-one onto the tabs of the call detail in the product, and [Get a call](#get-a-call) returns all of them together. Both are produced by the same code, so a field has the same shape whichever way you fetch it.
+The per-call endpoints up to the recording map one-to-one onto the tabs of the call detail in the product, and [Get a call](#get-a-call) returns all of them together. Both are produced by the same code, so a field has the same shape whichever way you fetch it.
 
 For campaigns there is one more read endpoint, documented with the rest of the [Campaign API](/agents/voice-agent/api/campaigns): `GET /voice/campaigns/{campaign_uuid}/attempts`, the campaign's own dial registry. It needs the **Campaigns** scope, not **Calls**.
 
@@ -92,7 +94,7 @@ Pull what you need into your own storage within that window. If you run campaign
 
 ## Pagination
 
-The two list-shaped responses — [List calls](#list-calls) and [Get events](#get-events) — page with `limit` and `offset` and report `has_more`. There is no `total`.
+The list-shaped responses report `has_more`. There is no `total`. [List calls](#list-calls) and [Get events](#get-events) page with `limit` and `offset`. `GET /voice/calls/{call_id}/actions`, the commands sent to the call through [live call control](/agents/voice-agent/api/live-control), takes only `limit` (default `100`, up to `500`): it returns the latest actions, oldest first, and `has_more` is `true` when there are older ones.
 
 :::warning Page on `has_more`, never on page length
 Keep requesting with `offset += limit` while `has_more` is `true`. Do not stop because a page came back shorter than `limit`.
@@ -124,7 +126,7 @@ All optional. Parameters marked *repeatable* can be given more than once (`?type
 | `campaign_uuid` | string | — | Only calls placed by this campaign |
 | `start_datetime` | ISO-8601 datetime | — | Calls that **started** at or after this instant |
 | `end_datetime` | ISO-8601 datetime | — | Calls that **started** at or before this instant |
-| `status` | string | — | `completed` or `failed` |
+| `status` | string | — | `completed` or `failed`. `fail` and `error` also select failed calls; `all` applies no status filter |
 | `type` | string, repeatable | — | `web`, `inbound-phone`, `outbound-phone` |
 | `direction` | string, repeatable | — | `inbound`, `outbound` |
 | `ended_reason` | string, repeatable | — | Exact match on the [end reason](#end-reasons) |
@@ -143,7 +145,7 @@ Both bounds are optional — without them the first page is simply the newest ca
 :::
 
 :::note Unrecognized filter values return nothing, not an error
-`status` accepts only `completed` and `failed`; anything else is ignored. The repeatable filters are exact matches, so a typo in `type` or `ended_reason` returns an empty page rather than a `400`.
+`status` filters on `completed` and on `failed` (also spelt `fail` or `error`); `all`, and any other value, applies no status filter. The repeatable filters are exact matches, so a typo in `type` or `ended_reason` returns an empty page rather than a `400`.
 :::
 
 ### Example request
@@ -284,8 +286,8 @@ Credits are looked up from the billing system per call when you request the list
 | `region-blocked` | The agent uses a provider that can't serve this deployment's data-residency region. The call ended before any provider connected |
 | `agent-error` / `transcriber-error` / `llm-error` / `tts-error` / `transport-error` / `worker-shutdown` | The platform ended the call |
 
-:::note Twilio numbers report SIP phrases for unconnected dials
-On calls placed through Twilio, the coarse `no-answer` / `busy` / `failed-dial` / `carrier-hangup` buckets are replaced by the SIP response phrase, slugified — a 480 is `temporarily-unavailable`, a 486 is `busy-here`. Filter on the values you actually see in your own data rather than assuming the list above is exhaustive for Twilio.
+:::note A SIP response code replaces the coarse dial reasons
+When the carrier reports the hangup as a 3-digit SIP response code, as Twilio does, the coarse `no-answer` / `busy` / `failed-dial` / `carrier-hangup` / `transport-error` reasons are replaced by that code's SIP response phrase, slugified — a 480 is `temporarily-unavailable`, a 486 is `busy-here`. Plivo and Vobiz report their own 4-digit hangup codes, so their calls keep the reasons above. Filter on the values you actually see in your own data rather than assuming the list above is exhaustive.
 :::
 
 ---
@@ -772,6 +774,71 @@ A call that never connected, or one handled by an agent with recording turned of
 
 A second `404`, `recording not yet available`, means the call *did* record but the upload has not landed yet — this is normal in the first minute or two after a call ends, and also happens when an upload ran slow. Retry shortly.
 :::
+
+---
+
+## Get recording link
+
+`GET /voice/calls/{call_id}/recording_link`
+
+The keyless `recording_url` the call's post-call webhook sent, with when it expires. Use it to find the link again without keeping the webhook. This endpoint creates no link and doesn't extend one; for the audio itself with your key, use [Download recording](#download-recording).
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "call_id": "3f9a1c7e2b8d4f6a9e0b1c2d3e4f5a6b",
+  "agent_uuid": "a1d3...",
+  "url": "https://<recording-link>",
+  "expires_at": "2026-07-08T10:15:30Z"
+}
+```
+
+`url` is `null` when the call has no link: the agent has no post-call webhook, the webhook leaves the recording out, the webhook hasn't been sent yet, or the link has expired. A link lasts 15 days from the webhook — see [Recording Link](/agents/voice-agent/api/recording-link).
+
+---
+
+## Get actions
+
+`GET /voice/calls/{call_id}/actions`
+
+The commands sent to the call through [live call control](/agents/voice-agent/api/live-control), oldest first: each `say`, `add_context`, `assistant_control`, `transfer` and `end_call`, whoever sent it. Unlike the other endpoints on this page, it works while the call is still live.
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `100` | Up to `500`. You get the latest `limit` actions; `has_more` is `true` when there are older ones |
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "call_id": "3f9a1c7e2b8d4f6a9e0b1c2d3e4f5a6b",
+  "actions": [
+    {
+      "type": "say",
+      "at": "2026-06-23T10:14:40.512331+00:00",
+      "result": "ok",
+      "command_id": "say-001",
+      "args": { "text": "One moment, I'm checking your order." }
+    }
+  ],
+  "has_more": false
+}
+```
+
+| Field | Description |
+|---|---|
+| `type` | `say`, `add_context`, `assistant_control`, `transfer` or `end_call` |
+| `at` | When the command was sent |
+| `result` | `ok`, `error`, `timeout` (sent, but the call didn't answer in time) or `pending` |
+| `command_id` | The `command_id` sent with the command |
+| `args` | The command's body. Texts over 200 characters are cut, with the full length in a `<field>_len` key, and a transfer target shows only its last 4 characters |
+
+Commands refused before they reached the call (the call wasn't ready, or the rate limit was hit) aren't listed. A call nothing was sent to returns an empty `actions` list, not a `404`, and so does an unknown `call_id` or a call from another workspace.
 
 ---
 

@@ -53,21 +53,21 @@ The UI components are available through the global UI object. Use these componen
 
 These components can be used to build structured and interactive UI inside your widget.
 
-Example using a **Chart component**:
+Example using the **BarChart component**:
 
 ```jsx
 module.exports.default = function SalesChartWidget({ data }) {
   return (
-    <UI.Chart
-      type="bar"
+    <UI.BarChart
       data={data}
-      xKey="month"
-      yKey="sales"
+      categoryKey="month"
       height={300}
     />
   )
 }
 ```
+
+`data` is an array of rows, and `categoryKey` names the field used for the x-axis. Every other numeric field in a row (here `sales`) is drawn as a series. Always set `height`, otherwise the chart can collapse to zero height.
 
 Example input data:
 
@@ -165,12 +165,12 @@ The following table summarizes the behavior changes and recommended migration st
 ## Important Notes
 
 * We have upgraded our UI components and introduced several enhancements. Some existing applications or widgets may require minor updates to maintain compatibility.
-* Widgets must export a **default React component**.
+* Widgets must export a **default React component** with `module.exports.default = …`. `import` and `export` statements are not supported.
 * The component receives input data through **props**.
 * Plugins are available globally and **do not require imports**.
 * Only the plugins provided by the runtime environment can be used inside widgets.
 
-These plugins allow widget developers to combine **React logic**, **CrayonAI UI components**, **icons**, and **Markdown rendering** to build rich and interactive UI components inside DronaHQ agents.
+These plugins allow widget developers to combine **React logic**, **UI components** (`@openuidev/react-ui`), **icons**, and **Markdown rendering** to build rich and interactive UI components inside DronaHQ agents.
 
 ---
 

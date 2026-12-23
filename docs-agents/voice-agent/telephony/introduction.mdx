@@ -7,7 +7,7 @@ import Thumbnail from '@site/src/components/Thumbnail';
 
 # Voice Agent Telephony
 
-Voice Agent Telephony lets your AI agent **place and receive real phone calls** over the public telephone network.
+Voice Agent Telephony lets your AI agent **place real phone calls** over the public telephone network, and **receive** them on Plivo numbers.
 
 Once a phone number is connected, your agent can talk to customers exactly like a human would — answer questions, qualify leads, confirm appointments, run surveys, or place outbound follow-up calls — using natural voice on either end of the line.
 
@@ -19,47 +19,58 @@ This section walks you through every step a non-developer needs to connect a pho
 </figure>
 
 
-## Three Ways to Connect
+## Four Ways to Connect
 
-DronaHQ supports three connection types. Pick the one that matches what you already have.
+DronaHQ supports four connection types. Pick the one that matches what you already have.
 
 | Connection | Best for | What you need |
 |---|---|---|
 | **Twilio phone number** | Teams starting fresh or already on Twilio | Twilio account, a purchased Twilio number, Account SID + Auth Token |
 | **Plivo phone number** | Teams starting fresh or already on Plivo | Plivo account, a purchased Plivo number, Auth ID + Auth Token |
+| **Vobiz phone number** | Teams starting fresh or already on Vobiz | Vobiz account, a purchased Vobiz number, Auth ID + Auth Token |
 | **SIP Trunking** | Teams with an existing SIP trunk (Twilio Elastic SIP, Plivo Zentrunk, or any other carrier) | A configured SIP trunk on your carrier, gateway host, transport, and digest credentials |
 
 :::tip
-If you don't have any telephony setup yet, the fastest path is a **phone number** from Twilio or Plivo — three credentials and you're live.
+If you don't have any telephony setup yet, the fastest path is a **phone number** from Twilio, Plivo, or Vobiz — three credentials and you're live.
 :::
 
 
 ## What Each Provider Supports
 
-| Capability | Twilio | Plivo | SIP Trunking |
-|---|---|---|---|
-| Outbound calls | ✅ Yes | ✅ Yes | ✅ Yes |
-| Inbound calls | 🚧 Coming soon | 🚧 Coming soon | 🚧 Coming soon |
-| SMS | ✅ Yes | ✅ Yes | — |
-| Blind transfer | ✅ Yes | ✅ Yes | ✅ Yes (SIP REFER) |
-| Warm transfer | ✅ Yes | 🚧 Coming soon | 🚧 Coming soon |
-| Machine detection (AMD) | ✅ Yes | ✅ Yes | — |
-| DTMF (keypad input) | ✅ Yes | ✅ Yes | ✅ Yes |
-| Carrier-side recording | ✅ Yes | ✅ Yes | ✅ Yes |
+| Capability | Twilio | Plivo | Vobiz | SIP Trunking |
+|---|---|---|---|---|
+| Outbound calls | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
+| Inbound calls | 🚧 Coming soon | ✅ Yes | 🚧 Coming soon | 🚧 Coming soon |
+| SMS | ✅ Yes | ✅ Yes | — | — |
+| Blind transfer | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes (SIP REFER) |
+| Warm transfer | ✅ Yes | ✅ Yes | ✅ Yes | ⚠️ Partial (see below) |
+| Machine detection (AMD) | ✅ Yes | ✅ Yes | ✅ Yes | — |
+| Caller keypad input (DTMF) | ✅ Yes | ✅ Yes | — | ✅ Yes |
+| Call recording | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
+
+**Caller keypad input** means the agent hears the keys the person on the call presses. To have the agent press keys itself, for example to get through a phone menu, use the [Send DTMF](/agents/voice-agent/builder/tools#send-dtmf) tool.
 
 :::info
-Inbound calls are coming soon across all providers. The current release focuses on **outbound** scenarios — your agent places the call, the recipient picks up.
+**Inbound calls** work on **Plivo** numbers: select the number under the agent's **Call Configuration → Inbound Settings → Inbound Phone Number**, then publish the agent. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls). For Twilio, Vobiz, and SIP Trunking, inbound calls are coming soon — use them for **outbound** calls, where your agent places the call and the recipient picks up.
 :::
+
+:::note
+**Warm transfer over SIP Trunking** works only when the transfer target is a SIP address: the handoff message or call summary is passed to the receiving system in SIP headers. When the target is a phone number, or the transfer uses **Warm Transfer with TwiML**, the call is handed over as a blind transfer instead.
+:::
+
+Transfers are set up with the [Transfer Call](/agents/voice-agent/builder/tools#transfer-call) tool. A SIP trunk needs some carrier settings before transfers work: see [Set Up Transfers on a SIP Trunk](/agents/voice-agent/builder/tools#set-up-transfers-on-a-sip-trunk).
+
+Each outbound number also has its own ring time, answering machine detection, pre-connect audio and keypad settings. See [Call Settings](/agents/voice-agent/telephony/call-settings).
 
 
 ## High-Level Setup Flow
 
 The setup follows the same five steps for every provider:
 
-1. **Get an account** with Twilio, Plivo, or your SIP carrier.
+1. **Get an account** with Twilio, Plivo, Vobiz, or your SIP carrier.
 2. **Purchase or provision a phone number** on that account.
 3. **Collect credentials** (Account SID + Auth Token, Auth ID + Auth Token, or SIP gateway + digest credentials).
-4. **Add the number in DronaHQ** under **Voice Agent → Phone Numbers → Add Phone Number**.
+4. **Add the number in DronaHQ** under **Voice → Phone Number / SIP → Add Phone Number**.
 5. **Attach the number to a voice agent** and place a test call.
 
 
@@ -85,6 +96,13 @@ Start with the provider you have credentials for:
 
 - [Twilio Phone Number](/agents/voice-agent/telephony/phone-numbers/twilio)
 - [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo)
+- [Vobiz Phone Number](/agents/voice-agent/telephony/phone-numbers/vobiz)
 - [SIP Trunking — Introduction](/agents/voice-agent/telephony/sip-trunks/introduction)
 - [SIP Trunking with Twilio](/agents/voice-agent/telephony/sip-trunks/twilio)
 - [SIP Trunking with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo)
+
+Once a number is connected:
+
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — answer calls to your Plivo numbers and look callers up in your data
+- [Call Settings](/agents/voice-agent/telephony/call-settings) — the settings each outbound number has
+- [Data Residency](/agents/voice-agent/data-residency) — keep an agent's data in India

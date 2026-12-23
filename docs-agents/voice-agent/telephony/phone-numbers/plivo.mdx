@@ -63,7 +63,7 @@ Treat the **Auth Token** like a password. Anyone with this token can place calls
 
 ### Step 2: Open the Add Phone Number flow in DronaHQ
 
-1. Go to **DronaHQ → Voice Agent → Phone Numbers**.
+1. Go to **DronaHQ → Voice → Phone Number / SIP**.
 2. Click **Add Phone Number**.
 3. From the provider list on the left, select **Plivo**.
 
@@ -93,6 +93,11 @@ Fill in the form with the values you collected:
 - The token is **encrypted** before it is saved and is never displayed again.
 - **Required field**.
 
+#### Label
+- A friendly name for the number, shown in the phone number list.
+- Examples: `India support line`, `Sales outbound`.
+- Optional.
+
 Click **Import from Plivo**.
 
 
@@ -102,9 +107,12 @@ DronaHQ contacts Plivo with the credentials you provided and confirms that:
 
 - The credentials are valid
 - The number actually belongs to that Plivo account
-- The number is voice-capable
 
 On success you'll see the toast **"Phone number imported from Plivo"** and the number appears in your **Phone Numbers** list along with its detected capabilities.
+
+:::warning
+Importing the number also prepares it for incoming calls: DronaHQ assigns the number to an application named **DHQ-Voice-Inbound** in your Plivo account, creating that application the first time. This **replaces any application already assigned to the number** in the Plivo Console, so incoming calls to it no longer reach your previous setup.
+:::
 
 
 ### Step 5: Attach the number to a voice agent
@@ -113,8 +121,13 @@ On success you'll see the toast **"Phone number imported from Plivo"** and the n
 2. In the right-side panel, expand **Call Configuration → Outbound Settings**.
 3. From the **Outbound Phone Number** dropdown, select the Plivo number you just imported.
 
+The agent can now place outbound calls from this number, which is shown as the **caller ID**.
 
-The selected number is now used as the **caller ID** for outbound calls placed by this agent.
+An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one. The agent's other numbers are used by naming them explicitly — for example, when you create a campaign or set a source number in a Dispatch API request.
+
+Incoming calls are set up separately, under **Inbound Settings**. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls).
+
+Each outbound number has its own ring time, answering machine detection and keypad settings under **Advance**. See [Call Settings](/agents/voice-agent/telephony/call-settings).
 
 <figure>
   <Thumbnail src="/img/agent-telephony/twilio-attach-agent.png" alt="Select outbound phone number in the agent's Call Configuration" width='90%'/>
@@ -128,12 +141,12 @@ Place a test outbound call from the same panel you used to attach the number:
 
 1. With the agent open, stay in **Call Configuration → Outbound Settings**.
 2. Confirm the **Outbound Phone Number** dropdown shows the Plivo number you just imported.
-3. In the destination field next to it, enter your own mobile number in **E.164 format** (e.g. `+14155551234`).
+3. In the **Test Call** field below the dropdown, enter your own mobile number in **E.164 format** (e.g. `+14155551234`).
 4. Click **Call**.
 5. Pick up — you should hear the agent speak.
 
 :::info
-**Inbound calls** and **warm transfer** are coming soon for Plivo. The current release supports outbound calls and blind transfer.
+Plivo numbers support **inbound calls** and **warm transfer**, as well as outbound calls and blind transfer. To have the agent answer calls to this number, select it under **Call Configuration → Inbound Settings → Inbound Phone Number**, then publish the agent. A number answers incoming calls for one agent at a time. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls).
 :::
 
 
@@ -158,6 +171,7 @@ Place a test outbound call from the same panel you used to attach the number:
 
 ## What's Next
 
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — have the agent answer calls to this number
 - [Twilio Phone Number](/agents/voice-agent/telephony/phone-numbers/twilio) — connect a Twilio number using the same flow
 - [SIP Trunking with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo) — route this number through an existing Plivo Zentrunk
 - [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

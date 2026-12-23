@@ -266,6 +266,8 @@ Once saved, incoming WhatsApp messages will trigger your agent.
 
 ## Accessing WhatsApp Data in Agent Instructions
 
+Use these keys in the message template (Step 5). They aren't filled in inside the agent's instructions or tool settings. To use a value there, map it to a variable with **Variable Mapping** and write `{{variable.NAME}}`. See [Map Payload Fields to Variables](/agents/triggers/inbuilt-triggers/webhook#map-payload-fields-to-variables).
+
 Common references:
 
 * Sender Name
@@ -321,5 +323,5 @@ When a WhatsApp message is received:
 * Monitor agent tracing
 * Combine with:
 
-  * [Webhook Trigger](/agents/triggers/webhook) for integrations
-  * [Scheduler Trigger](/agents/triggers/scheduler) for proactive messaging
+  * [Webhook Trigger](/agents/triggers/inbuilt-triggers/webhook) for integrations
+  * [Scheduler Trigger](/agents/triggers/inbuilt-triggers/scheduler) for proactive messaging

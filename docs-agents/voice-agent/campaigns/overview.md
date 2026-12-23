@@ -21,21 +21,22 @@ The Campaign Overview page is the results dashboard for a completed or in-progre
 
 ### Key benefits
 
-- **At-a-glance metrics:** Instantly see total calls, ended calls, pick-up rate, and voicemail count for a campaign.
+- **At-a-glance metrics:** Instantly see total calls, unanswered calls, picked-up calls, voicemails, and contacts that could not be dialed for a campaign.
 - **Full call transparency:** Every call includes its recording, transcript, type, end reason, status, timing, and credit usage.
 - **Searchable call logs:** Quickly locate a specific call using its Call ID.
 - **Live refresh:** Pull the latest call statuses for campaigns still in progress.
 
 ## Campaign summary metrics
 
-At the top of the page, each campaign displays four key summary tiles:
+At the top of the page, each campaign displays five summary tiles:
 
 | Metric | Description |
 |--------|-------------|
-| **Total Calls** | The total number of contacts dialed as part of the campaign. |
-| **Ended Calls** | Calls that have finished, regardless of outcome (connected, failed, no-answer, etc.). |
+| **Total Calls** | The number of calls in the campaign: one per contact, plus one for each retry attempt when auto-retry is on. |
+| **Unanswered Calls** | Calls that were dialed but did not connect: no answer, busy, or failed. |
 | **Picked Up Calls** | Calls where the recipient answered and the agent connected. |
-| **Voicemail Calls** | Calls that were routed to or detected as voicemail. |
+| **Voicemail Calls** | Calls that reached voicemail or an answering machine. |
+| **Failed to Dial** | Contacts no call was ever placed for — for example, no free concurrency slot, an invalid number, or a rejection by the telephony provider. These contacts do not appear in the call log. |
 
 :::note
 Use the refresh icon near the search bar to pull the latest counts while a campaign is still running.
@@ -45,29 +46,38 @@ Use the refresh icon near the search bar to pull the latest counts while a campa
 
 Below the summary tiles, the call log lists every call placed in the campaign with the following columns:
 
-- **Call ID**: Unique identifier for the call; use the **Search by Call ID** field to look up a specific record.
+- **Start Time**: Date and time the call was initiated.
+- **Duration**: Length of the call (e.g., `25s`, `1m 30s`); failed calls show `0s`.
 - **Number**: The recipient's phone number that was dialed.
-- **Recording**: Play the call audio inline or download the recording file.
-- **Transcript**: Download a text transcript of the conversation.
-- **Type**: The call direction (e.g., **Outbound**, **Web**).
+- **Type**: An icon for the kind of call. Hover over it to see the label. Campaign calls are phone calls the agent places, so this is always **Outbound**.
 - **End Reason**: Why the call ended, such as:
   - `carrier-hangup`: The recipient's carrier or device ended the call.
   - `agent-ended-call`: The voice agent ended the call after completing its objective.
   - `no-answer`: The call was not picked up.
+- **Hangup Cause**: The telephony provider's own reason for the end of the call, with its code (e.g., **No Answer**, **Busy Line**).
+- **Hangup Source**: Which side ended the call (e.g., **Caller**, **Callee**, **Carrier**).
 - **Status**: The final outcome of the call:
   - `COMPLETED`: The call connected and ran to completion.
   - `FAILED`: The call did not connect (e.g., no answer).
-- **Start Time**: Date and time the call was initiated.
-- **Duration**: Length of the call (e.g., `25s`, `1m 30s`); failed calls show `0s`.
 - **Credits**: The number of platform credits consumed by the call.
+- **Notes**: Marks calls that have a note. Hover over the note icon to read or copy it. Notes are written in the call's detail view. See [Call Notes](/agents/voice-agent/campaigns/managing-campaigns#call-notes).
+
+Each row ends with a **⋯** menu holding the call's actions:
+
+- **Copy Call ID**: Copies the call's unique identifier.
+- **Play recording**: Plays the call audio in the browser.
+- **Download recording**: Downloads the recording file.
+- **Download transcript**: Downloads a text transcript of the conversation.
+
+The recording actions are unavailable for calls that have no recording.
 
 ## Reviewing individual calls
 
-- Click the **play** icon next to a **Recording** to listen to the call directly in the browser, or select **Recording** to download the audio file.
-- Select **Transcript** to download the full text transcript of the conversation.
-- Use **Search by Call ID** to jump directly to a specific call record when investigating an issue or verifying an outcome.
+- Open a row's **⋯** menu and select **Play recording** to listen to the call directly in the browser, or **Download recording** to download the audio file.
+- Select **Download transcript** from the same menu to download the full text transcript of the conversation.
+- Use **Search by Call ID** to jump directly to a specific call record when investigating an issue or verifying an outcome. **Copy Call ID** in the row's menu gives you the ID to search for or share.
 
-Clicking into a call opens a detailed call view, showing the **Call ID**, **Ended Reason**, **Duration** (start and end timestamps), **Credits consumed**, and an inline audio player for the recording.
+Clicking into a call opens a detailed call view, showing the **Call ID**, **Ended Reason**, **Duration** (start and end timestamps), **Credits consumed**, and an inline audio player for the recording. It is the same view as the agent's [Call Logs](/agents/voice-agent/builder/call-logs#call-details), plus a **Notes** box for your team.
 
 Below this summary, the call is broken down into the following tabs:
 
@@ -139,5 +149,8 @@ The call log table and the call detail tabs above are available too:
 ## What's Next
 
 - [Campaign Quickstart](/agents/voice-agent/campaigns/quickstart) — create, schedule, and launch a campaign
+- [Managing Campaigns](/agents/voice-agent/campaigns/managing-campaigns) — pause, stop, edit, and relaunch a campaign
+- [Recurring Campaigns](/agents/voice-agent/campaigns/recurring-campaigns) — run the same list on a repeat
+- [Call Logs](/agents/voice-agent/builder/call-logs) — every call an agent handled, campaign calls included
 - [Campaign API](/agents/voice-agent/api/campaigns) — create and control campaigns from your own systems
 - [Call Data API](/agents/voice-agent/api/calls) — read transcripts, structured output, cost, and recordings programmatically

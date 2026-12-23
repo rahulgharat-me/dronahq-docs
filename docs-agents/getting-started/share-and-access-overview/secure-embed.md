@@ -37,6 +37,10 @@ The mechanism is straightforward: your backend signs a lightweight JWT using a s
 
 Open your agent in the DronaHQ Agent Builder, click **Share** to open the publish side panel, and find the **Secure Embed** section.
 
+:::note
+The Share panel works only for an agent that has been published and whose **Chat** trigger is enabled. See [Before you share](/agents/getting-started/share-and-access-overview/private-access#before-you-share).
+:::
+
 Click **Generate Secret** and copy the value. Store it securely on your backend — treat it like a password.
 
 :::warning
@@ -113,12 +117,12 @@ Choose the integration method that fits your setup.
 
 #### Direct iframe
 
-Append `IDENTITY_TOKEN` and `HIDE_LOGIN` as URL query parameters:
+Append `IDENTITY_TOKEN` and `HIDE_LOGIN` as URL query parameters to your agent's Chat URL. Replace `YOUR_CHAT_ID` with the chat ID from your agent's Chat URL, or with its friendly name if you have set one. Use the same host as the **Chat URL** in the Share panel:
 
 ```html
 <iframe
   id="dronahq-agent"
-  src="https://app.dronahq.com/agent/YOUR_SLUG?IDENTITY_TOKEN=YOUR_JWT&HIDE_LOGIN=true"
+  src="https://agents.dronahq.com/chat/YOUR_CHAT_ID?IDENTITY_TOKEN=YOUR_JWT&HIDE_LOGIN=true"
   style="width: 100%; height: 600px; border: none;"
 ></iframe>
 ```
@@ -130,7 +134,7 @@ const token = await fetchTokenFromYourBackend();
 
 const iframe = document.getElementById('dronahq-agent');
 
-iframe.src = `https://app.dronahq.com/agent/YOUR_SLUG?IDENTITY_TOKEN=${token}&HIDE_LOGIN=true`;
+iframe.src = `https://agents.dronahq.com/chat/YOUR_CHAT_ID?IDENTITY_TOKEN=${token}&HIDE_LOGIN=true`;
 ```
 
 Automatic token refresh for iframes requires a `postMessage` listener — see the **Automatic Token Refresh** section below.
@@ -205,11 +209,13 @@ window.addEventListener('message', async (event) => {
 
 If you need to rotate your Identity Secret:
 
-1. Click **Rotate Secret** in the Secure Embed section of the publish panel
+1. Click **Regenerate key** in the Secure Embed section of the publish panel
 2. Copy the new secret to your backend environment
 3. Redeploy your backend
 
-> ⚠️ Warning: Rotating the secret invalidates all previously signed tokens immediately. Users with old tokens will see an `"Authentication Failed"` error until they receive a new token (via refresh or page reload).
+:::warning
+Rotating the secret invalidates all previously signed tokens immediately. Users with old tokens will see an `"Authentication Failed"` error until they receive a new token (via refresh or page reload).
+:::
 
 ---
 

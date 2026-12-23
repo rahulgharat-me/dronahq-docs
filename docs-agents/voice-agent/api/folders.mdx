@@ -1,0 +1,351 @@
+---
+sidebar_position: 6.5
+title: "Folders"
+---
+
+# Folders
+
+Folders group voice agents on the **Voice Agents** page, as **New folder** and **Move to folder** do in the app. With these endpoints you can list, create, rename and delete folders, and move one agent at a time into a folder or out of it. A folder only organises the list: it doesn't change how an agent runs, which number it answers or who can use it.
+
+## When to Use This
+
+- Keep each customer's agents in their own folder when you create agents from your product.
+- Read which folder an agent is in, or list only the agents of one folder.
+- Tidy up: move agents between folders, rename folders, delete the empty ones.
+
+## Prerequisites
+
+- An [API Key](/agents/developer/api-keys) with the **Voice agents** scope, or the older **Agent Creator** scope. The same scope as the [Voice Agents API](/agents/voice-agent/api/voice-agents).
+- The key's **Agent Access** decides which agents it can move. See [Keys with an Agent Access list](#keys-with-an-agent-access-list) for what a key limited to some agents can do with folders.
+
+## Authentication
+
+Every request must include your key, in the **`api-key`** header or as a Bearer token. See [API Keys](/agents/developer/api-keys) for how to create one. The examples on this page use `api-key`.
+
+```
+api-key: sk_<your-secret>
+```
+
+or
+
+```
+Authorization: Bearer sk_<your-secret>
+```
+
+Every request made with one of your keys is recorded in [Request Logs](/agents/developer/request-logs), including the failures.
+
+:::note Base path
+These endpoints are served at the **root** of your DronaHQ host: `https://<your-dronahq-host>/voice/folders`. There is no `/api/v1` prefix.
+:::
+
+## Endpoints
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/voice/folders` | [List folders](#list-folders) |
+| `GET` | `/voice/folders/{folder_uuid}` | [Get a folder](#get-a-folder) |
+| `POST` | `/voice/folders` | [Create a folder](#create-a-folder) |
+| `PATCH` | `/voice/folders/{folder_uuid}` | [Rename a folder](#rename-a-folder) |
+| `DELETE` | `/voice/folders/{folder_uuid}` | [Delete a folder](#delete-a-folder). Its agents go back to the top level |
+| `PUT` | `/voice/folders/{folder_uuid}/agents/{agent_uuid}` | [Move an agent into a folder](#move-an-agent-into-a-folder) |
+| `DELETE` | `/voice/folders/{folder_uuid}/agents/{agent_uuid}` | [Move an agent out of a folder](#move-an-agent-out-of-a-folder) |
+
+Reads need the key's read access, everything else its write access; the **Voice agents** scope gives both.
+
+`folder_uuid` comes from [List folders](#list-folders) or the create response. `agent_uuid` is the agent's id from [List agents](/agents/voice-agent/api/voice-agents#list-agents).
+
+### Which agents are in a folder
+
+Every agent in [List agents](/agents/voice-agent/api/voice-agents#list-agents) has a `folder` field: `{"folder_uuid", "name"}` for the folder it is in, or `null` at the top level. To list one folder's agents, add `?folder_uuid=` to that request:
+
+```bash
+curl "https://<your-dronahq-host>/voice/agents?folder_uuid=9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+## The folder object
+
+| Field | Type | Description |
+|---|---|---|
+| `folder_uuid` | string | The folder's id |
+| `name` | string | Its name, as the Voice Agents page shows it |
+| `agent_count` | integer | How many agents are in it. A key limited to some agents counts only its own |
+| `created_at` | string | When it was created, in UTC |
+| `updated_at` | string | When it was last renamed, in UTC |
+
+---
+
+## List folders
+
+`GET /voice/folders`
+
+Returns the workspace's folders by name, a page at a time.
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `100` | Folders per page, from 1 to 500 |
+| `offset` | integer | `0` | Folders to skip |
+
+While `has_more` is `true`, ask again with `offset` raised by `limit`.
+
+```bash
+curl "https://<your-dronahq-host>/voice/folders?limit=100&offset=0" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "count": 2,
+  "has_more": false,
+  "folders": [
+    {
+      "folder_uuid": "2e5b8d1f-6a3c-4f7e-9b2d-4c6e8a0b2d4f",
+      "name": "Sales",
+      "agent_count": 4,
+      "created_at": "2026-11-09T08:30:12.402113+00:00",
+      "updated_at": "2026-11-09T08:30:12.402113+00:00"
+    },
+    {
+      "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+      "name": "Support",
+      "agent_count": 1,
+      "created_at": "2026-11-09T08:30:12.402113+00:00",
+      "updated_at": "2026-11-09T08:30:12.402113+00:00"
+    }
+  ]
+}
+```
+
+---
+
+## Get a folder
+
+`GET /voice/folders/{folder_uuid}`
+
+```bash
+curl "https://<your-dronahq-host>/voice/folders/9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "folder": {
+    "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+    "name": "Support",
+    "agent_count": 1,
+    "created_at": "2026-11-09T08:30:12.402113+00:00",
+    "updated_at": "2026-11-09T08:30:12.402113+00:00"
+  }
+}
+```
+
+An unknown folder, or another workspace's, is a `404` with `"Folder not found."`.
+
+---
+
+## Create a folder
+
+`POST /voice/folders`
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | Yes | 1 to 128 characters. Spaces before and after it are dropped. Two folders in a workspace can't have the same name |
+
+Any other field is a `422`.
+
+### Example request
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/folders \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Idempotency-Key: 4d2a7c1e-9b3f-4e60-8a5d-1c7e3b9f2a40" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Support"}'
+```
+
+### Response — `201 Created`
+
+```json
+{
+  "status": "success",
+  "folder": {
+    "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+    "name": "Support",
+    "agent_count": 0,
+    "created_at": "2026-11-09T08:30:12.402113+00:00",
+    "updated_at": "2026-11-09T08:30:12.402113+00:00"
+  }
+}
+```
+
+If a folder already has this name, the request is a `409` and `detail.folder_uuid` names that folder, so you can use it instead:
+
+```json
+{ "detail": { "message": "A folder with this name already exists.", "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e" } }
+```
+
+### Retry safely
+
+If a create times out, you can't tell whether the folder was made, and a plain retry then gets that `409`. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one create, and retry with the same key: you get the first response back.
+
+- A key is kept for 24 hours and is at most 255 characters.
+- The same key with a different body is a `409`, and so is a retry while the first request is still running: wait a few seconds and retry.
+- The campaign, voice agent, folder, phone number, SIP trunk, knowledge base and structured output APIs, and adding a tool to an agent or connecting a tool account, share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+
+---
+
+## Rename a folder
+
+`PATCH /voice/folders/{folder_uuid}`
+
+The body is `{"name": "…"}`, with the same rules as [create](#create-a-folder).
+
+```bash
+curl -X PATCH https://<your-dronahq-host>/voice/folders/9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Customer support"}'
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "folder": {
+    "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+    "name": "Customer support",
+    "agent_count": 1,
+    "created_at": "2026-11-09T08:30:12.402113+00:00",
+    "updated_at": "2026-11-12T06:40:03.774512+00:00"
+  },
+  "changed": true
+}
+```
+
+Sending the name the folder already has changes nothing: `changed` is `false`. A name another folder has is a `409`, as on create.
+
+---
+
+## Delete a folder
+
+`DELETE /voice/folders/{folder_uuid}`
+
+Deletes the folder as **Delete** does on the Voice Agents page. **Its agents are not deleted**: they go back to the top level of the list.
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/folders/9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+  "agents_moved_out": 1
+}
+```
+
+`agents_moved_out` is how many agents were in the folder. The folder also leaves everyone's favourites.
+
+---
+
+## Move an agent into a folder
+
+`PUT /voice/folders/{folder_uuid}/agents/{agent_uuid}`
+
+Moves one agent into the folder, and out of any other: an agent is in one folder at most. No body.
+
+```bash
+curl -X PUT https://<your-dronahq-host>/voice/folders/9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "moved": true
+}
+```
+
+`moved` is `false` when the agent was already in this folder. Sending the same request twice is safe.
+
+---
+
+## Move an agent out of a folder
+
+`DELETE /voice/folders/{folder_uuid}/agents/{agent_uuid}`
+
+Moves the agent back to the top level. The agent itself isn't deleted.
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/folders/9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a"
+}
+```
+
+An agent that isn't in that folder is a `404` with `"This agent isn't in that folder."`.
+
+---
+
+## Keys with an Agent Access list
+
+Folders belong to the workspace, so a key limited to some agents still sees every folder. What it can do:
+
+| Action | A key limited to some agents |
+|---|---|
+| List and get folders | Yes. `agent_count` counts only the agents on its list |
+| Create a folder | Yes |
+| Move an agent in or out | Only agents on its list. Another agent is a `403` |
+| Rename or delete a folder | Only when every agent in the folder is on its list. Otherwise a `403`, and nothing changes |
+
+A refused rename or delete says how many agents are outside the key's access, for example: *The folder was not deleted: it holds 2 agents outside this API key's access. Ask someone with access to all agents to delete it.*
+
+## Errors
+
+Every error body is `{"detail": ...}`. `detail` is a string, except for a `409` on a name, which is an object (see [Create a folder](#create-a-folder)), and a `422` on the body's fields: an array with one entry per problem, each naming the field (`loc`) and the reason (`msg`).
+
+| HTTP status | Cause | Fix |
+|---|---|---|
+| `400` | Create: the `Idempotency-Key` is empty or over 255 characters | Fix the key |
+| `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys** |
+| `403` | The key lacks the **Voice agents** scope (error code `scope_denied` in [Request Logs](/agents/developer/request-logs)), or the agent isn't on its **Agent Access** list (`forbidden`) | Fix the key's scopes or Agent Access |
+| `403` | Rename or delete: the folder holds agents outside the key's **Agent Access** list | Use a key with access to all agents. See [Keys with an Agent Access list](#keys-with-an-agent-access-list) |
+| `404` | `Folder not found.` No folder with this id in the key's workspace | Check the id with [List folders](#list-folders) |
+| `404` | `Voice agent not found.` No voice agent with this id in the key's workspace | Check the id with [List agents](/agents/voice-agent/api/voice-agents#list-agents) |
+| `404` | `This agent isn't in that folder.` On move out | Nothing to do: the agent isn't in the folder |
+| `409` | Create or rename: another folder already has this name. `detail.folder_uuid` names it | Use that folder, or pick another name |
+| `409` | Create: the `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds |
+| `422` | An unknown field, a name that is empty or over 128 characters, or `limit` or `offset` out of range | Fix the field named in `detail` |
+| `503` | Create: the `Idempotency-Key` couldn't be checked. No folder was made | Retry, or leave the header out |
+
+## What's Next
+
+- [Voice Agents API](/agents/voice-agent/api/voice-agents): create and update the agents you put in folders
+- [Voice MCP](/agents/voice-agent/voice-mcp/overview): `list_agent_folders`, `create_agent_folder`, `move_agent_to_folder` and the other folder tools do the same from Claude
+- [Request Logs](/agents/developer/request-logs): see what your integration sent

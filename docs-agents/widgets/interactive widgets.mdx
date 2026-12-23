@@ -64,7 +64,7 @@ Consider a scenario where the agent shows a widget for handling a request. The u
 Each action sends a different object back to the agent via `submit`, containing both the display `title` and the full `message` for the agent to process.
 
 ```jsx
-export default function RequestActionWidget({ submit, request }) {
+module.exports.default = function RequestActionWidget({ submit, request }) {
   return (
     <div>
       <h3>User Request</h3>

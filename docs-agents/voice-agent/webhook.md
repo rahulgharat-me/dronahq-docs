@@ -37,11 +37,13 @@ A common use of this is pointing the Pre-Webhook URL at a knowledge base or CRM 
 | **Query Params** | Key-value pairs appended to the URL as query parameters, used to pass identifiers (e.g. caller ID, phone number) to your endpoint. A parameter moved from the URL replaces one of the same name. |
 | **Headers** | Key-value pairs sent as HTTP headers with the request, typically used for authentication or content-type. |
 | **Timeout (ms)** | The maximum time the platform waits for a response before giving up on the request. |
-| **Retry Attempts** | The number of times the platform retries the request if it fails or times out. |
+| **Retry Attempts** | The number of tries in total, the first one included. `0` and `1` both send one request. |
 
 ## Post-Webhook
 
 The Post-Webhook fires after the call ends. This is where call data flows out to the rest of your stack, a CRM to log the interaction, a database to store the transcript, or an analytics platform to track outcomes. Since it runs after the call is already complete, it's built to carry a full payload rather than just a lookup key.
+
+The Post-Webhook also fires for calls that never connected, such as a call that was not answered, was busy, or failed to dial. That request has the same keys, with the call's details and end reason filled in, while the transcript, recording and usage values are empty.
 
 <figure align ="center">
   <Thumbnail src="/img/agent-voice-webhook/post-webhook.png" alt="Configure Post-webhook" width="400px" />
@@ -53,19 +55,27 @@ The Post-Webhook fires after the call ends. This is where call data flows out to
 | Field | Description |
 |-------|-------------|
 | **URL (POST)** | The endpoint the platform sends call data to once the call has ended. |
-| **Request Body** | A JSON body sent with the request, used to structure or template the outgoing payload. |
+| **Request Body** | Your own JSON key-value pairs, with any variables filled in. They are not merged into the payload: they arrive together as a separate `custom_payload` field, which is an empty object when no Request Body is set. |
 | **Headers** | Key-value pairs sent as HTTP headers with the request, typically used for authentication or content-type. |
 | **Timeout (ms)** | The maximum time the platform waits for a response before giving up on the request. |
-| **Retry Attempts** | The number of times the platform retries the request if it fails or times out. |
+| **Retry Attempts** | The number of tries in total, the first one included. `0` and `1` both send one request. |
 
 ### Payload
 
-Controls which pieces of call data are included in the Post-Webhook request.
+Every Post-Webhook request includes these fields:
+
+- `call_data`: The call's details, such as the call ID, direction, phone numbers, status, end reason, start and end times, and duration.
+- `metadata`: The metadata you sent with the call when you dispatched it, returned as-is so you can match the webhook to your own records. It is an empty object when none was sent.
+
+The **Call Disposition** checkboxes control which additional pieces of call data are included:
 
 | Field | Description |
 |-------|-------------|
 | **Transcript** | The full text transcript of the conversation between the caller and the agent. |
-| **Recording URL** | A link to the recorded audio of the call, if recording is enabled. |
-| **Structured Data** | Structured, extracted fields from the call (e.g. form data collected during the conversation). |
-| **Metadata** | Call-level metadata such as call duration, timestamps, and identifiers. |
-| **Pre Call Data** | The context/data returned by the Pre-Webhook at the start of the call, included so downstream systems have the full before-and-after picture. |
+| **Recording URL** | A link to the recorded audio of the call, if recording is enabled. The link needs no login and expires — see [Recording Link](/agents/voice-agent/api/recording-link). |
+| **Structured Data** | Structured, extracted fields from the call (e.g. form data collected during the conversation). See [Structured Outputs for voice agents](/agents/voice-agent/builder/structured-outputs). |
+| **Pre Webhook** | The data returned by the Pre-Webhook at the start of the call, under `context.pre_webhook`, so downstream systems have the full before-and-after picture. |
+
+For every key and an example payload, see [Webhook Payload Reference](/agents/voice-agent/webhook-reference).
+
+An inbound call to an agent that looks callers up in a data source also carries an `inbound_contact` object. See [Caller details in the post-call webhook](/agents/voice-agent/telephony/inbound-calls#caller-details-in-the-post-call-webhook).

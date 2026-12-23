@@ -46,7 +46,7 @@ The DronaHQ Voice MCP server exposes the tools below, grouped by area. Tools dec
 
 | Tool | Description |
 |---|---|
-| `list_voice_agents` | List the voice agents this connection can use, with agent_uuid, name, description, and whether each is published |
+| `list_voice_agents` | List the voice agents this connection can use, with agent_uuid, name, description, whether each is published, and the folder it is in. Pass folder_uuid to list one folder's agents |
 | `get_voice_agent` | Get a voice agent's full configuration. Pass query to return only part of it |
 | `create_voice_agent` | Create a voice agent as a draft from instructions, tools, and config. Set publish to make it usable by phone numbers, dispatch, and campaigns |
 | `update_voice_agent` | Change a voice agent's draft: name, instructions, tools, config, variables, knowledge bases, and structured outputs. Set publish to publish |
@@ -61,6 +61,19 @@ The DronaHQ Voice MCP server exposes the tools below, grouped by area. Tools dec
 Changes to an agent are saved to its draft. Publish the agent before phone numbers, dispatch, and campaigns use the change.
 
 Agent variables fill `{{variable.NAME}}` placeholders in the instructions, the greeting, and webhook settings.
+
+### Agent folders
+
+| Tool | Description |
+|---|---|
+| `list_agent_folders` | List the folders that group voice agents on the Voice Agents page, with folder_uuid, name, and how many agents each holds |
+| `create_agent_folder` | Create an empty folder. A name another folder already has is refused, naming that folder |
+| `rename_agent_folder` | Rename a folder |
+| `delete_agent_folder` | Delete a folder. Its agents are not deleted: they go back to the top level |
+| `move_agent_to_folder` | Move one voice agent into a folder, and out of any folder it was in |
+| `remove_agent_from_folder` | Move one voice agent out of its folder, back to the top level |
+
+Folders only organise the Voice Agents page: moving an agent changes nothing about its draft, versions, or calls. A connection approved for specific agents sees every folder, and can rename or delete one only when every agent in it is one of its own. See the [Folders API](../api/folders.mdx).
 
 ### Agent versions
 
@@ -191,6 +204,14 @@ Reuse the same `idempotency_key` when you retry, so calls are not placed twice.
 
 `dispatch_outbound_calls` always runs the agent's published version. To hear an unpublished change, use `place_test_call`. It is a real, billed call.
 
+### Web calls
+
+| Tool | Description |
+|---|---|
+| `create_web_call_link` | Make a one-time link to talk to a voice agent in a browser, with no phone number and no sign-in. One call, within 15 minutes. Runs the published version or the draft, with optional variables |
+
+A link works for anyone who has it, even for a private agent, and its call uses workspace credits. A link that has been used, or is older than 15 minutes, doesn't start a call.
+
 ### Campaigns
 
 | Tool | Description |
@@ -229,9 +250,12 @@ Reuse the same `idempotency_key` when you retry, so calls are not placed twice.
 |---|---|
 | `prepare_calls` | Open the call form for one number or a list. You pick the voice agent and start the calls in the form |
 | `prepare_test_call` | Open the call form for one test call of an agent's draft to your own phone |
-| `prepare_campaign` | Open the new-campaign form for a contact list. You pick the agent and the number to call from, and start it in the form |
+| `prepare_campaign` | Open the new-campaign form for a contact list, one-off or recurring. You pick the agent and the number to call from, and start it in the form |
 | `show_call` | Show a call as a live card. Other clients get its live status as text |
+| `show_calls` | Show finished calls as a list card; select one for its recording and transcript. Other clients get the calls as text |
 | `show_campaign` | Show a campaign as a live card. Other clients get its summary as text |
+| `show_recurring_campaign` | Show a recurring campaign as a card, with its schedule and runs. Other clients get its summary as text |
+| `talk_to_agent` | Open a card to talk to a voice agent in the conversation, with your microphone. You pick the published version or the draft, and the variables. In other clients, use `create_web_call_link` instead |
 
 These tools write nothing. In a client without cards, the client confirms the agent and the numbers with you in the chat instead, then places the calls or creates the campaign. See [Interactive cards in Claude](#interactive-cards-in-claude).
 
@@ -358,12 +382,16 @@ In Claude on the web and in Claude Desktop, call and campaign tools show a card 
 | Call one number or a list now | `prepare_calls` | A call form with the numbers. Pick the voice agent, and the number to call from if the agent has no number of its own, then select **Start**. The card then follows the calls |
 | Test an agent's draft on your own phone | `prepare_test_call` | The same form, for one test call of the agent's draft. Claude asks for your number first |
 | Run a campaign, call at a set time or within calling hours, or call a list where each contact has their own details | `prepare_campaign` | A campaign form with the contacts. Pick the agent and the number to call from, then select **Start**. The card then shows the campaign |
+| Run a campaign that repeats daily, weekly, or monthly | `prepare_campaign` | The same form, with **Repeat this campaign** on and the schedule filled in. Check when it repeats, then select **Create recurring campaign**. The card then shows the recurring campaign and its runs |
 | Watch or listen to a call | `show_call` | The call's card |
+| See your calls, for example today's or one agent's | `show_calls` | A list of the newest calls. Select one to see its details |
 | See how a campaign is doing | `show_campaign` | The campaign's card |
+| See a recurring campaign and its runs | `show_recurring_campaign` | The recurring campaign's card |
+| Talk to an agent yourself, without a phone | `talk_to_agent` | A card with the version to run and the agent's variables. Select **Start talking** and allow the microphone. The card then holds the call |
 
 Above 10 numbers, the call form suggests a campaign instead. More than 500 numbers always go to the campaign form. The form leaves out numbers that aren't in international format (`+` and the country code) and names them.
 
-`dispatch_outbound_calls`, `place_test_call`, `create_campaign`, `duplicate_campaign`, and `launch_campaign` also show the call or campaign card when Claude runs them.
+`dispatch_outbound_calls`, `place_test_call`, `create_campaign`, `duplicate_campaign`, and `launch_campaign` also show the call or campaign card when Claude runs them, and `create_recurring_campaign` shows the recurring campaign's card.
 
 ### The call card
 
@@ -384,6 +412,24 @@ A test call's card says that it runs the agent's draft, and **Call again** place
 
 In the conversation, the card shows the campaign's status and call counts, with the actions the campaign allows now: **Pause**, **Resume**, **Stop**, or **Cancel**. Expanded, it shows every count, the list of calls, and each call's details.
 
+On a run of a recurring campaign, select **Part of a recurring campaign** to open the recurring campaign's card.
+
+### The recurring campaign card
+
+In the conversation, the card shows the recurring campaign's status, its schedule and calling hours, the next run, the number of contacts, and the last run's outcome, with **Pause** or **Resume**. Select the last run to open its campaign card. Expanded, it also offers **End**, **Refresh**, and **Open in DronaHQ**, and lists the upcoming and past runs with their status and how many people picked up. A skipped or cancelled run says why. Select a run to open its campaign card, and **All runs** to come back. **Pause**, **Resume**, and **End** each ask you to confirm in the card first.
+
+### The call list
+
+In the conversation, the card shows the newest five calls, each with the number, the voice agent, why the call ended, how long it lasted, and when. Select a call, or **Show all**, to expand the list: every call, with **Load more** and **Refresh**, and a call's details (summary, recording, transcript, structured outputs, latency, and cost). When the list is one agent's, **Open call logs** opens that agent's call logs in DronaHQ Agents. A call shows in the list a few minutes after it ends; to follow a call in progress, ask Claude to show the call.
+
+### Talking to an agent in the card
+
+Pick **Published** or **Draft** and select **Start talking**, then allow the microphone when asked. During the call, the card shows the latest line of the conversation, with **Mute** and **End call**. Expanded, it shows the whole transcript, and before the call it lets you change the variables. When the call ends, the card shows its outcome, and its details once they arrive, with **Talk again**.
+
+Where the card can't use a microphone, as in the Claude Android app or after a blocked prompt, or can't connect the call, it offers **Open in browser**. That opens a one-time link to the same agent in your browser. When every line for web calls is busy, the card says so: try again in a few seconds.
+
+Each call uses workspace credits like any web call. When the workspace has no credits left, the call doesn't start.
+
 ### WhatsApp after a call
 
 When VocaLoop's WhatsApp channel is on in your workspace:
@@ -401,15 +447,16 @@ The card's expand button opens it in Claude's side panel. Where the side panel i
 
 Claude isn't told what you select in a card. If you end a call or pause a campaign from a card, Claude sees the change the next time it reads the call or campaign. `get_call_actions` lists everything done on a call, including from a card. Calls started from a form show in `list_calls` a few minutes after they end, and campaigns in `list_campaigns`.
 
-The cards also use `get_listen_seat`, `get_call_recording_link`, and `get_campaign_summary`. Claude doesn't use these itself, and some other clients list them.
+The cards also use `get_listen_seat`, `get_call_recording_link`, `get_campaign_summary`, `get_recurring_campaign_summary`, and `get_web_call_seat`. Claude doesn't use these itself, and some other clients list them.
 
 ## Call safeguards
 
 Several tools place calls or send messages to real people. Apply these controls before you use the server with live numbers.
 
 - **Approve write tools, allow read-only tools.** Set your client to ask before it runs any write or delete tool, and to run read-only tools without a prompt.
-- **Expect cards to confirm for themselves.** Claude doesn't ask before a tool that a card runs, so the card asks you instead: **Start** in a form, **End call**, **Cancel**, **Pause**, **Stop**, and **Call again** each need a confirm in the card.
+- **Expect cards to confirm for themselves.** Claude doesn't ask before a tool that a card runs, so the card asks you instead: **Start** in a form, **End call**, **Cancel**, **Pause**, **Resume** and **End** on a recurring campaign, **Stop**, and **Call again** each need a confirm in the card.
 - **Treat contact tools as live actions.** `dispatch_outbound_calls`, `place_test_call`, `create_campaign`, `duplicate_campaign`, `launch_campaign`, `create_recurring_campaign`, `send_whatsapp_form`, `send_whatsapp_loop`, and `send_secure_link` reach real people.
+- **Share web-call links with care.** A `create_web_call_link` link lets whoever has it talk to the agent, even a private one, and use your credits, until it's used or 15 minutes pass.
 - **Treat live-call tools as interventions.** `transfer_live_call`, `end_live_call`, `speak_on_live_call`, and `mute_on_live_call` change a conversation in progress.
 - **Limit credential tools.** `set_voice_provider_credentials`, `set_llm_provider_credentials`, `create_sip_trunk`, `add_phone_number`, `set_vendor_key`, and `set_channel_credentials` handle secrets. Keep them out of shared or unattended sessions.
 - **Review before you delete.** `delete_*` tools remove agents, numbers, projects, and knowledge base content.
@@ -468,6 +515,8 @@ No. The hosted server already exposes dispatch, campaign, live-call, and reporti
 ### How do I test a change before publishing it?
 
 Ask for a test call. `prepare_test_call` (in Claude) or `place_test_call` calls your own phone with the agent's draft. Dispatches and campaigns always run the published version.
+
+To test without a phone, ask to talk to the agent and pick **Draft**: `talk_to_agent` holds the call in Claude's card, and `create_web_call_link` gives a link for a browser.
 
 ### Sign-in fails or keeps asking me to authenticate
 

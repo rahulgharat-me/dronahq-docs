@@ -19,7 +19,7 @@ Once a Model is selected, the **Voice Settings** panel opens for that model. Thi
 </figure>
 
 :::info
-The Voice Settings panel changes depending on the model selected. Not every setting below is available on every model, the panel only shows the controls that the selected model's provider actually supports. For example, a Cartesia model may only expose **Speed** and **Emotion**, while an ElevenLabs model additionally exposes **Stability**, **Clarity + Similarity**, and **Format Plan**.
+The Voice Settings panel changes depending on the model selected. Not every setting below is available on every model, the panel only shows the controls that the selected model's provider actually supports, so two models can show different settings.
 :::
 
 ## 1. Basic Settings
@@ -29,6 +29,11 @@ The Voice Settings panel changes depending on the model selected. Not every sett
 | Speed | Controls how fast or slow the voice speaks. |
 | Volume | Controls the loudness of the generated audio. |
 | Emotion | Selects the emotional tone the voice should speak with (e.g. neutral, happy, sad). |
+| Prosody | Adds natural rhythm, tone, and emotion to the voice, varying pace and pitch so it sounds expressive instead of monotone, where the voice supports it. On by default. |
+| Voice gender | Tells the agent the gender of the selected voice, so it words its replies to match. Options: **Auto (infer from persona)**, **Male**, **Female**. |
+| Primary language | The language the agent starts the call in, before the caller has said anything: the greeting, the inactivity check-in, and the closing line. Once the caller speaks, the agent follows their language. Shown only when the agent has more than one language selected. |
+
+Unlike the other settings on this page, **Prosody** and **Voice gender** appear for every model.
 
 ### Ambiance
 
@@ -36,7 +41,7 @@ Background sound and noise settings for natural-sounding calls.
 
 | Setting | Description |
 |---------|-------------|
-| Background Sound | Adds an ambient background sound (e.g. office, cafe) behind the voice, or turns it off. |
+| Background Sound | Plays a sound behind the agent's voice for the whole call: **Off**, **Custom URL**, **Office Ambience**, **Cafe**, **City Ambience**, **Forest Ambience**, or **Hold Music**. **Custom URL** plays an audio file from a URL you enter. Use the play button next to the dropdown to preview the sound. |
 | Background Volume | Controls the loudness of the selected background sound. |
 | Mic Noise | Toggles simulated microphone noise for added realism. |
 

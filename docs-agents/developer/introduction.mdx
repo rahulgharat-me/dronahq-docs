@@ -22,18 +22,24 @@ A typical setup looks like this:
 
 | API | Scope needed | What it does |
 |---|---|---|
-| [Voice Agents](/agents/voice-agent/api/voice-agents) | Voice agents | Create, read, update and delete voice agents |
+| [Voice Agents](/agents/voice-agent/api/voice-agents) | Voice agents | Create, read, update and delete voice agents, and add, change or remove their tools |
+| [Folders](/agents/voice-agent/api/folders) | Voice agents | List, create, rename and delete agent folders, and move agents into or out of them |
 | [Call Data](/agents/voice-agent/api/calls) | Calls | Read your calls, with their transcripts and recordings |
 | [Outbound Call Dispatch](/agents/voice-agent/api/dispatch) | Calls | Queue one-off outbound calls and track them as a batch |
+| [Web Call Links](/agents/voice-agent/api/web-call-links) | Calls | Make a one-time link for someone to talk to a voice agent in their browser |
 | [Campaigns](/agents/voice-agent/api/campaigns) | Campaigns | Create, schedule, and control outbound campaigns, and add contacts to them |
-| [Phone Numbers](/agents/voice-agent/api/phone-numbers) | Phone numbers | List, add, delete and unlink your phone numbers |
+| [Phone Numbers](/agents/voice-agent/api/phone-numbers) | Phone numbers | List, add, delete, link and unlink your phone numbers |
+| [SIP Trunks](/agents/voice-agent/api/sip-trunks) | Phone numbers | List, add, change and delete your SIP trunks |
+| [Tools](/agents/voice-agent/api/tools) | Tools | Browse the tool catalog, and connect, reconnect and disconnect the accounts your agents' tools use |
+| [Voice Providers](/agents/voice-agent/api/voice-providers) | Voice providers | List text-to-speech and speech-to-text providers and their models, and manage your workspace's key for each |
+| [LLM Providers](/agents/voice-agent/api/llm-providers) | LLM providers | List language-model providers and their models, and manage your workspace's key for each |
 | [Knowledge Bases](/agents/developer/knowledge-bases) | Knowledge bases | Create and delete knowledge bases, and add or remove their text, Q&A and file sources |
 | [Structured Outputs](/agents/developer/structured-outputs) | Structured outputs | Create, change, copy and delete structured outputs, read the library, and test them against a finished call or chat |
 
 Each scope gives the key both read and write access to its API.
 
 :::note These are server-to-server APIs
-The `api-key` header is not on the CORS allow-list, so browsers cannot call these endpoints directly. Call them from your backend — and never ship a key to a browser or mobile client, since a key is a workspace-wide secret.
+Cross-origin requests are accepted only from DronaHQ's own app origins, so a page on your own site cannot call these endpoints. Call them from your backend — and never ship a key to a browser or mobile client, since a key is a workspace-wide secret.
 :::
 
 ## What's Next

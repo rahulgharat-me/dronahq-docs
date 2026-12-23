@@ -1,0 +1,138 @@
+---
+sidebar_position: 5
+title: "Call Settings"
+---
+
+# Call Settings
+
+Each outbound number on a voice agent has its own call settings. They control how long the phone rings, what happens when an answering machine picks up, what the person hears while the agent connects, and whether the agent listens for keypad presses. This page covers where to find the settings, what each one does, and which providers support it.
+
+For calls that come in to your numbers, see [Inbound Calls](/agents/voice-agent/telephony/inbound-calls).
+
+
+## Open the Settings
+
+1. Open the voice agent.
+2. In the right-side panel, expand **Call Configuration → Outbound Settings**.
+3. Select a number under **Outbound Phone Number**.
+4. Click **Advance** below the number.
+
+The settings you see depend on the number's provider. If the agent has more than one outbound number, each number has its own **Advance** settings, and a call uses the settings of the number it is placed from. A call placed from a number that isn't in the agent's list uses the settings of the **Default number**.
+
+Changes are saved to the agent's draft. A [test call](/agents/voice-agent/builder/testing#place-a-test-call) uses the draft right away. Campaigns and the Dispatch API use the published version, so publish the agent after you change these settings.
+
+
+## Provider Support
+
+| Setting | Twilio | Plivo | Vobiz | SIP Trunking |
+|---|---|---|---|---|
+| Ring Timeout | ✅ | ✅ | ⚠️ See note | ✅ |
+| Max Call Duration | ⚠️ See note | ✅ | — | — |
+| Answering machine detection (AMD) | ✅ | ✅ | ✅ | — |
+| Pre-Connect Audio | ✅ | ✅ | ✅ | ✅ |
+| Keypad Input (DTMF) | ✅ | ✅ | — | ✅ |
+
+
+## Ring Timeout (sec)
+
+How long the phone rings before the call counts as not answered. The call log then shows the end reason `no-answer`.
+
+| Options | Default |
+|---|---|
+| 15, 30, 60 or 90 seconds | 60 |
+
+:::note
+On **Vobiz** numbers, Ring Timeout currently sets only how long a [transfer](/agents/voice-agent/builder/tools#transfer-call) target rings. The outbound call itself rings for as long as Vobiz allows.
+:::
+
+
+## Max Call Duration (sec)
+
+The longest a call can last. When it is reached, the carrier ends the call.
+
+| Options | Default |
+|---|---|
+| 300, 600, 900, 1800 or 3600 seconds | 900 |
+
+The agent's [Total Call Timeout](/agents/voice-agent/builder/call-configuration#total-call-timeout) also ends calls, so a call ends at whichever limit comes first.
+
+:::warning
+On **Twilio** numbers, calls end at the agent's **Total Call Timeout**, not at Max Call Duration. To limit Twilio calls, set **Total Call Timeout**.
+:::
+
+
+## Answering Machine Detection (AMD)
+
+AMD checks whether a person or an answering machine picked up, so the agent doesn't talk to a voicemail box.
+
+| Setting | What it does | Default / limits |
+|---|---|---|
+| **Enable AMD** | Turns detection on for calls from this number. | Off |
+| **When a machine is detected** | **Hang up** ends the call. **Leave voicemail** plays your message after the beep. | **Hang up** |
+| **AMD Timeout (sec)** | How long the agent holds its greeting while the carrier checks who answered. `0` greets right away. | 0 to 12, default 2 |
+
+On Plivo, detection uses at most the first 4 seconds of audio. Values above 4 make the agent wait longer before it greets, but don't give the check more time.
+
+When a machine picks up, the call log shows the end reason `voicemail-detected`. See [Call Logs](/agents/voice-agent/builder/call-logs#end-reasons).
+
+### Leave a voicemail
+
+When **When a machine is detected** is **Leave voicemail**, these settings appear:
+
+| Setting | What it does |
+|---|---|
+| **Message Type** | **Audio file** (the default) plays a recording. **Speak (TTS)** reads out text you type. |
+| **Audio File URL** | A public link to an MP3 or WAV file. |
+| **Message Text** | The text to read out. |
+| **Hang up after message plays** | Ends the call when the message finishes. Off by default. |
+
+The message is played as you wrote it. Variables such as `{{variable.name}}` aren't filled in.
+
+How the voicemail works depends on the provider:
+
+| | Twilio | Plivo and Vobiz |
+|---|---|---|
+| **Speak (TTS)** voice | The agent's own voice | The carrier's text-to-speech voice |
+| Message length | The whole message | The first 400 characters |
+| After the message | The call ends only if **Hang up after message plays** is on | The call ends |
+
+:::tip
+On Twilio numbers, turn on **Hang up after message plays**. Otherwise the call stays open after the voicemail.
+:::
+
+
+## Pre-Connect Audio
+
+What the person hears from the moment they answer until the agent starts speaking. It covers the short delay while the call connects, the AMD check and the agent's first reply.
+
+| Option | What plays |
+|---|---|
+| **Off** | Silence. This is the default. |
+| **Ring** | A ringing tone, so the call still sounds like it is connecting. |
+| **Custom URL** | Your own MP3 or WAV file, from a public link in **Audio File URL**. If the link is blank, nothing plays. |
+
+The audio loops until the agent speaks.
+
+
+## Keypad Input (DTMF)
+
+Lets the agent hear the keys the person presses, for example to enter an order number or pick a menu option. Off by default.
+
+When it is on, the agent gets the digits as one message after the person presses `#`, stops pressing for 3 seconds, or enters 32 digits. Pressing a key interrupts the agent.
+
+On a **SIP trunk**, your carrier must send key presses as RFC 2833 telephony events. Twilio Elastic SIP and Plivo Zentrunk do this by default.
+
+Keypad input isn't offered for Vobiz numbers. To have the agent press keys itself, for example to get through a phone menu, use the [Send DTMF](/agents/voice-agent/builder/tools#send-dtmf) tool.
+
+
+## Set These Settings Through the API
+
+You can set the same settings when you link a number to an agent through the API. See [Call settings](/agents/voice-agent/api/phone-numbers#call-settings) in the Phone Numbers API.
+
+
+## What's Next
+
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — answer calls to your Plivo numbers
+- [Call Configuration](/agents/voice-agent/builder/call-configuration) — Total Call Timeout and the other agent-wide call settings
+- [Tools](/agents/voice-agent/builder/tools) — transfer calls and send keypad tones
+- [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

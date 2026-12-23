@@ -21,10 +21,18 @@ Keywords are predefined variables in a DronaHQ’s agentic platform that users c
 | timezone | {{current_user.timezone}} | The string representation of the user's local timezone (e.g., "Europe/London"). |
 | timezone_offset | {{current_user.timezone_offset}} | The numerical UTC offset (in minutes or hours) for the user's timezone. |
 | thread_id | {{thread_id}} | Unique identifier for the specific conversation or process thread. |
-| channel_id | {{channel_id}} | The unique identifier for user |
+| run_id | {{run_id}} | Unique identifier for the current run (one agent response within a thread). |
+| medium | {{medium}} | Where the run was started from, such as `chat` for the chat interface, or the trigger type when a trigger started the run. |
+| agent_id | {{agent_id}} | The unique identifier of the agent. Same as `{{agent.agent_uuid}}`. |
+| agent_uuid | {{agent.agent_uuid}} | The unique identifier of the agent. |
+| agent_name | {{agent.agent_name}} | The name of the agent. |
+| thread_id | {{agent.thread_id}} | Same as `{{thread_id}}`. |
+| run_id | {{agent.run_id}} | Same as `{{run_id}}`. |
+| variable | {{variable.&lt;name&gt;}} | The value of an agent variable, by its name. See [Variables](./variables.md). |
+| channel_id | {{channel_id}} | The unique identifier of your workspace. |
 | channel_token | {{channel_token}} | The security token used to authenticate requests for the specific channel. |
 | user_id | {{user_id}} | The primary database identifier for the user. |
 | uid | {{uid}} | The unique session-specific identifier. |
 | user_email | {{user_email}} | user's email address. |
-| env_id | {{env_id}} | The identifier for the environment (e.g., Production, Sandbox). |
+| env_id | {{env_id}} | The identifier for the environment (e.g., Production, Staging or Development). |
 
