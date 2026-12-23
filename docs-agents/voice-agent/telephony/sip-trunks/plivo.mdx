@@ -79,15 +79,21 @@ For production traffic, leave **Secure Trunking** enabled on the Plivo trunk and
 
 ## Configure the DronaHQ Side
 
-### Step 4: Add the SIP trunk in DronaHQ
+### Step 4: Add the SIP trunk and your first number in DronaHQ
 
-1. Go to **DronaHQ → Voice Agent → SIP Trunks**.
-2. Click **Add SIP Trunk**.
-3. Fill in the form using the values you gathered from Plivo:
+You add a SIP trunk from the **Add Phone Number** form, together with the first phone number that calls through it.
 
-#### Label
-- A friendly name for the trunk in DronaHQ.
+1. Go to **DronaHQ → Voice → Phone Number / SIP**.
+2. Click **Add Phone Number**.
+3. Select **SIP Trunking** from the provider list.
+4. In **Caller ID Phone Number**, enter the phone number in **E.164 format** (e.g., `+14155551234`) — this must already be bound to the Plivo trunk (Step 2).
+5. If this is your first SIP trunk, the form asks for the trunk details in a **New SIP trunk** section. If you already have a trunk, click **Add new SIP trunk** next to the **SIP Trunk** dropdown to open that section.
+6. Fill in the trunk details using the values you gathered from Plivo:
+
+#### SIP Trunk Label
+- A friendly name for the trunk in DronaHQ. It is listed on the **SIP Trunks** tab and in the **SIP Trunk** dropdown for later numbers.
 - Examples: `Production Plivo trunk`, `APAC Outbound Trunk`.
+- **Required field**.
 
 #### SIP Gateway Host
 - The **Termination SIP Domain** copied from the Plivo trunk.
@@ -110,7 +116,9 @@ For production traffic, leave **Secure Trunking** enabled on the Plivo trunk and
 - Encrypted before it is saved and never displayed again.
 - **Required field**.
 
-Click **Add SIP Trunk**.
+Optionally, give the number a **Label** (a friendly name shown in the phone number list), then click **Add BYO SIP Number**.
+
+The trunk is saved and listed on the **SIP Trunks** tab, and the number appears on the **Phone Numbers** tab, routed through your Plivo trunk.
 
 <figure>
   <Thumbnail src="/img/agent-telephony/dhq-add-sip-trunk-twilio.png" alt="Add SIP Trunk in DronaHQ" width='70%'/>
@@ -118,27 +126,31 @@ Click **Add SIP Trunk**.
 </figure>
 
 
-### Step 5: Add a phone number that uses this trunk
+### Step 5: Add more numbers that use this trunk (optional)
 
-1. Go to **DronaHQ → Voice Agent → Phone Numbers**.
+For each additional number on the same trunk:
+
+1. Go to **DronaHQ → Voice → Phone Number / SIP**.
 2. Click **Add Phone Number**.
 3. Select **SIP Trunking** from the provider list.
-4. Enter the phone number in **E.164 format** (e.g., `+14155551234`) — this must already be bound to the Plivo trunk (Step 2).
+4. In **Caller ID Phone Number**, enter the phone number in **E.164 format** (e.g., `+14155551234`) — this must already be bound to the Plivo trunk (Step 2).
 5. Pick the trunk you added in Step 4 from the **SIP Trunk** dropdown.
 6. Click **Add BYO SIP Number**.
 
-The number now appears in the Phone Numbers list, routed through your Plivo trunk.
+The number now appears on the **Phone Numbers** tab, routed through your Plivo trunk.
 
 
 ### Step 6: Attach the number to a voice agent and place a test call
 
 1. Open the voice agent you want this trunk number to call from.
 2. In the right-side panel, expand **Call Configuration → Outbound Settings**.
-3. From the **Outbound Phone Number** dropdown, select the trunk number you added in Step 5.
-4. In the destination field next to it, enter your own mobile number in **E.164 format** (e.g., `+14155551234`).
+3. From the **Outbound Phone Number** dropdown, select the trunk number you added in Step 4 or Step 5.
+4. In the **Test Call** field that appears below it, enter your own mobile number in **E.164 format** (e.g., `+14155551234`).
 5. Click **Call** and pick up — you should hear the agent speak.
 
 The call should appear in the Plivo trunk's call logs.
+
+An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one.
 
 
 ## Troubleshooting
@@ -147,7 +159,7 @@ The call should appear in the Plivo trunk's call logs.
 |---|---|---|
 | Plivo returns `401 Unauthorized` | Wrong digest username or password | Re-check the credential in Plivo; re-enter the password in DronaHQ |
 | Calls fail immediately with TLS | Secure Trunking off, or wrong port | Enable Secure Trunking in Plivo and set port `5061` in DronaHQ |
-| Phone number rejected on **Add Phone Number** | The number's **Application Type** is not set to **SIP Trunk**, or it points to a different trunk | Open the number in the Plivo Console, set Application Type to SIP Trunk and pick the correct trunk |
+| Number was added, but calls from it fail | The number's **Application Type** is not set to **SIP Trunk**, or it points to a different trunk. DronaHQ doesn't check this with Plivo when you add the number, so it only shows up when a call is placed | Open the number in the Plivo Console, set Application Type to SIP Trunk and pick the correct trunk |
 | Calls connect but no audio | Codec mismatch / NAT traversal issue | Confirm your Plivo trunk allows G.711 codecs; check **Logs → Zentrunk** for SIP traces |
 | Cannot debug from DronaHQ side | Need to see SIP message details | Use Plivo's logs at [cx.plivo.com/logs/zentrunk](https://cx.plivo.com/logs/zentrunk/) for call-level diagnostics |
 
@@ -158,7 +170,7 @@ The call should appear in the Plivo trunk's call logs.
 - **Rotate the trunk credential** if a password is ever exposed — update it in both Plivo and DronaHQ.
 - Keep **Secure Trunking** enabled for production traffic.
 - Set **call-rate alerts** in Plivo to catch unusual traffic spikes early.
-- Keep the Plivo trunk's **Termination SIP Domain** stable — changing it requires updating DronaHQ's **SIP Gateway Host**.
+- Keep the Plivo trunk's **Termination SIP Domain** stable — a trunk's **SIP Gateway Host** can't be edited in DronaHQ, so a new domain means adding a new SIP trunk in DronaHQ and adding your numbers to it.
 
 
 ## What's Next

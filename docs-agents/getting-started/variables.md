@@ -15,6 +15,8 @@ Variables act as the dynamic memory for your agents, storing and retrieving data
 
 To retrieve or reference a variable within your components, queries, or UI elements, use the standard double-curly brace notation: `{{variable.<name>}}`
 
+For variables in voice agents, including per-call values, see [Variables for voice agents](/agents/voice-agent/builder/variables).
+
 ### Key Features
 
 * **Dynamic Memory:** Maintains session context and continuity.
@@ -43,13 +45,13 @@ You can define and manage your variables through the platform interface using th
 
 The `variables` object allows you to pass runtime values from your backend applications directly into the agent during initialization.
 
-When a key inside the `variables` object matches a variable already defined in the agent's variables section, the JWT value takes precedence and overrides it for that specific session. This ensures secure, user-specific data injection without exposing parameters on the frontend. For detailed implementation steps, refer to the [Secure Embed Documentation](https://www.dronahq.com/agents/getting-started/share-and-access-overview/secure-embed/).
+When a key inside the `variables` object matches a variable already defined in the agent's variables section, the JWT value takes precedence and overrides it for that specific session. This ensures secure, user-specific data injection without exposing parameters on the frontend. For detailed implementation steps, refer to the [Secure Embed Documentation](/agents/getting-started/share-and-access-overview/secure-embed).
 
 ## Webhook Variable Overrides
 
 Variables can be dynamically overridden during an active session via incoming webhooks.
 
-When an external system triggers a webhook configured for your agent, it can pass new values to existing variables. This payload temporarily replaces the default or initial value of the variable for that specific execution flow, enabling real-time, event-driven context updates.
+When an external system triggers a webhook configured for your agent, it can pass new values to existing variables. This payload temporarily replaces the default or initial value of the variable for that specific execution flow, enabling real-time, event-driven context updates. To set it up, see [Map Payload Fields to Variables](/agents/triggers/inbuilt-triggers/webhook#map-payload-fields-to-variables).
 
 ## Practical Examples
 
@@ -81,7 +83,7 @@ When connecting agents to external APIs or database tools, you often need to pas
 
 **Variable Value:** `sk_live_51Nz...`
 
-**Usage in Tool Parameter:** `Bearer {{variable.api_secret_key}}`
+**Usage in Tool Parameter:** `Bearer {{variable.api_secret_key}}` (for example in a [REST API tool](/agents/getting-started/rest-api-tool#authentication) header)
 
 **Security Benefit:** The actual secret key will be masked and will not appear in any execution traces or debugging logs.
 
@@ -140,5 +142,5 @@ If a key inside your backend `variables` object matches a variable defined in th
 When an external system triggers a webhook connected to your agent, the incoming payload can contain keys matching your pre-defined variables.
 
 The platform automatically catches these values and overrides the variable data in real time, enabling event-driven agent behavior based on external database or system updates.
-For detailed implementation steps, refer to the [Secure Embed Documentation](https://www.dronahq.com/agents/getting-started/share-and-access-overview/secure-embed/).
+For detailed implementation steps, refer to the [Secure Embed Documentation](/agents/getting-started/share-and-access-overview/secure-embed).
 </details>

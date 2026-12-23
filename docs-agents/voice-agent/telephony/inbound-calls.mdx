@@ -1,0 +1,171 @@
+---
+sidebar_position: 4
+title: "Inbound Calls"
+---
+
+# Inbound Calls
+
+An inbound call is a call that someone places to your phone number and your voice agent answers. This page covers how to connect a number for inbound calls, what a caller hears when a call can't reach the agent, and how to look callers up in your own contact list so the agent knows who is calling.
+
+:::warning
+Inbound calls work only on **Plivo** numbers. The **Inbound Phone Number** list shows every number in your workspace, but calls to a Twilio, Vobiz or SIP trunk number don't reach the agent. Use those numbers for outbound calls.
+:::
+
+
+## Before You Start
+
+You need:
+
+- A Plivo number added under **Voice → Phone Number / SIP**. See [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo).
+- A voice agent that you can publish.
+
+When you add a Plivo number, DronaHQ assigns it to an application named **DHQ-Voice-Inbound** in your Plivo account. This is what sends the number's incoming calls to DronaHQ. See [Step 4: Verification](/agents/voice-agent/telephony/phone-numbers/plivo#step-4-verification) on the Plivo page.
+
+
+## Connect a Number
+
+1. Open the voice agent.
+2. In the right-side panel, expand **Call Configuration → Inbound Settings**.
+3. From the **Inbound Phone Number** dropdown, select your Plivo number.
+4. To answer on more numbers, click **Add more** and select another number.
+5. Publish the agent.
+
+Inbound calls always run the **published** version of the agent. A number you select in the draft starts answering only after you publish, and a number you remove keeps answering until you publish. See [Publish and Versions](/agents/voice-agent/builder/publish-and-versions).
+
+Other controls next to the dropdown:
+
+| Control | What it does |
+|---|---|
+| **+** | Opens the Add Phone Number page in a new tab. |
+| Refresh | Reloads the list, for example after you add a number in another tab. |
+| **Unlink** | Removes the number from this agent. The change applies when you publish. |
+
+### One agent per number
+
+A number answers incoming calls for one agent at a time. If another agent already uses a number for inbound calls, the number appears greyed out and marked **in use elsewhere**. To move it, unlink it from the other agent and publish that agent, then select it here.
+
+
+## When a Call Can't Reach the Agent
+
+If DronaHQ can't hand a call to an agent, the caller hears **"Sorry, this number is not available right now. Please try again later."** and the call ends. This happens when:
+
+- No agent's published version has the number under **Inbound Settings**.
+- The agent was never published.
+- The agent accepts only known callers and the caller isn't in its data source. See [Allow only known callers](#allow-only-known-callers).
+- The call couldn't be started.
+
+
+## During an Inbound Call
+
+- **Keypad input is always on.** When the caller presses keys, the agent gets the digits as one message after the caller presses `#`, stops pressing for 3 seconds, or enters 32 digits. Pressing a key interrupts the agent.
+- **The call ends at the agent's Total Call Timeout.** See [Total Call Timeout](/agents/voice-agent/builder/call-configuration#total-call-timeout).
+- **The call appears in Call Logs** with the caller's number. See [Call Logs](/agents/voice-agent/builder/call-logs).
+
+The per-number settings under **Advance** apply to outbound calls. See [Call Settings](/agents/voice-agent/telephony/call-settings).
+
+
+## Look Up Callers in Your Data
+
+Below the inbound numbers, **Data source** lets the agent recognise callers by phone number. One data source covers all of the agent's inbound numbers.
+
+When a caller's number matches a record, the agent receives that record as caller context. It uses the record to personalise the call, for example by greeting the caller by name, and doesn't ask for details the record already has. It doesn't read the record out unless the caller asks. When there is no match, the call goes on as usual.
+
+| Data source | What you provide | When changes reach calls |
+|---|---|---|
+| **No database** | Nothing. Callers aren't looked up. This is the default. | — |
+| **Public Google Sheet** | A link to a sheet that anyone with the link can view | The sheet is read on every call, so edits to its rows apply right away. |
+| **CSV upload** | A CSV file of up to 5 MB | A new or replaced file applies after you publish. |
+| **Internal API** | An HTTPS endpoint of yours that returns the caller's record | Your endpoint is called on every call. |
+
+Choosing a data source, or changing its link or URL, is part of the draft. Publish the agent to use it on calls.
+
+### Matching numbers
+
+A Google Sheet or CSV needs a `contact_number` column. Every other column is passed to the agent as caller context.
+
+Numbers match with or without a country code: DronaHQ tries the caller's full number first, then its last 10 digits. For example, a caller on `+919876543210` matches a row with `9876543210`.
+
+### Use a Google Sheet
+
+1. In Google Sheets, click **Share** and set general access to **Anyone with the link → Viewer**.
+2. Open the tab that holds your contacts and copy its URL from the browser. The `gid` at the end of the URL picks the tab.
+3. In the agent, under **Data source**, choose **Public Google Sheet**.
+4. Paste the URL into **Google Sheet link** and click **Test**. The result shows how many contacts were read and lists the **Context columns** the agent will receive.
+5. To check one caller, enter a number under **Lookup a number** and click **Look up**.
+6. Publish the agent.
+
+### Upload a CSV
+
+1. Under **Data source**, choose **CSV upload**.
+2. Under **Contact CSV**, click **Upload** and pick the file. It must be 5 MB or less and have a `contact_number` column.
+3. To check one caller, enter a number under **Lookup a number** and click **Test**.
+4. Publish the agent.
+
+To change the list later, click **Replace**, pick the new file and publish again. Calls keep using the current file until you publish.
+
+### Use your own API
+
+1. Under **Data source**, choose **Internal API**.
+2. Enter the **API URL**, including `https://`.
+3. If your endpoint needs authentication, enter an **Auth token**. It is stored encrypted and never shown again. Leave the field blank to keep the saved token.
+4. Under **Test with a number**, enter a number and click **Test**. This calls your endpoint for real and shows the record it returned.
+5. Publish the agent.
+
+On each call, DronaHQ sends a `GET` request to your URL with these query parameters:
+
+| Parameter | Value |
+|---|---|
+| `contact_number` | The caller's number as digits, such as `14155551234` |
+| `contact_number_e164` | The same number with a leading `+`, such as `+14155551234` |
+| `agent_id` | The agent's ID |
+| `call_id` | The call's ID, the same one shown in Call Logs |
+
+If you set an **Auth token**, the request carries the header `Authorization: Bearer` followed by the token.
+
+Your endpoint should answer like this:
+
+| Your response | Result |
+|---|---|
+| `200` with a JSON object | Match. The object is the caller's record. |
+| `200` with a JSON array | Match on the first item in the array. |
+| `404`, or `200` with an empty body | No match. The caller is unknown. |
+| Any other status, or no answer within 10 seconds | The lookup failed. The call goes on without caller context. |
+
+Keep the endpoint fast and the response small, up to 1 MB. If the lookup is still running when the agent is ready to talk, the call starts without caller context.
+
+### Allow only known callers
+
+Once you choose a data source, the **Allow incoming calls only from this database** toggle appears. When it is on, a caller whose number isn't in the data source is turned away before the call is answered. No agent runs, the caller hears the same "not available" message as above, and the call log shows the end reason `caller-not-allowed`.
+
+If the data source can't be read, for example because your API is down, the call goes through.
+
+### Caller details in the post-call webhook
+
+When an inbound call comes in to an agent with a data source, the [post-call webhook](/agents/voice-agent/webhook#payload) includes an `inbound_contact` object:
+
+| Field | Value |
+|---|---|
+| `matched` | `true` if the caller was found |
+| `source` | `google_sheet`, `csv` or `internal_api` |
+| `match` | How the number matched: `exact`, `national` (on the last 10 digits) or `api` |
+| `reason` | Why there was no match: `no_match`, `no_from_number`, `fetch_failed`, `fetch_timeout` or `lookup_error` |
+| `row` | The caller's record, or `null` when there was no match |
+
+
+## Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| Every caller hears "Sorry, this number is not available right now." | The agent isn't published, or its published version doesn't have the number | Select the number under **Inbound Settings** and publish the agent |
+| Only some callers hear that message | **Allow incoming calls only from this database** is on and their numbers aren't in the data source | Add the numbers to the data source, or turn the toggle off and publish |
+| Calls never reach DronaHQ, or reach your old setup | The number isn't assigned to the **DHQ-Voice-Inbound** application in Plivo | In the Plivo Console, open the number and set its application to **DHQ-Voice-Inbound** |
+| The number is greyed out as **in use elsewhere** | Another agent answers calls on it | Unlink it from that agent, publish that agent, then select it here |
+| The agent doesn't know a caller who is in your data | The data source isn't published, the sheet isn't shared publicly, or the number is in a different column | Run **Test** or **Lookup a number**, fix the source, then publish |
+
+
+## What's Next
+
+- [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — add the number that takes the calls
+- [Call Settings](/agents/voice-agent/telephony/call-settings) — ring time, answering machine detection and keypad input for outbound calls
+- [Call Logs](/agents/voice-agent/builder/call-logs) — see each call and how it ended
+- [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

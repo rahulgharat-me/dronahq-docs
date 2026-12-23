@@ -13,7 +13,7 @@ import Thumbnail from '@site/src/components/Thumbnail';
 The Output Policy acts as a final validation layer, scanning the LLM's generated response before it reaches the end user. This ensures that the agent's output is safe, accurate, and professional, preventing hallucinations or data leaks that might have bypassed the initial prompt checks.
 
 :::info
-**Prerequisite:** Just like Prompt Policies, ensure your selected LLM (e.g., gpt-4o) is configured in the Models section. Output Policies rely on these models to perform semantic analysis on generated text.
+**Prerequisite:** Just like Prompt Policies, pick the model in the model selector at the top of the policy, and ensure your selected LLM (e.g., gpt-4o) is configured in the Models section. Output Policies rely on these models to perform semantic analysis on generated text.
 :::
 
 ## 1. PII & Data Privacy
@@ -33,8 +33,8 @@ Ensures the output does not contain harmful links or unexpected code structures.
 
 | Feature           | Logic   | Description                                                                 |
 |-------------------|---------|-----------------------------------------------------------------------------|
-| Malicious URLs    | LLM     | Analyzes URLs to detect phishing or malware intent. Can Mask or Block.      |
-| Code Detection    | LLM     | Blocks responses containing code if only natural language is expected.     |
+| Malicious URLs    | LLM     | Analyzes URLs to detect phishing or malware intent. Blocks the response if one is found. |
+| Code Detection    | LLM     | Passes responses that are pure code; blocks responses that contain natural language. |
 | URL Reachability  | Non-LLM | Validates if links in the output are live (HTTP 200). Appends status tags.  |
 
 :::tip
@@ -49,9 +49,10 @@ Maintains the brand voice and prevents the generation of restricted content.
 
 | Scanner              | Logic   | Goal                                                                 |
 |----------------------|---------|----------------------------------------------------------------------|
+| Custom Prompt        | LLM     | Blocks responses that break a rule you write in plain language.      |
 | Toxicity Detection   | LLM     | Blocks harmful, biased, or offensive AI responses.                   |
 | Ban Topics           | LLM     | Ensures the AI doesn't discuss restricted subjects (e.g., politics). |
-| Ban Competitors      | LLM     | Masks competitor names (e.g., replacing "BrandX" with "****").       |
+| Ban Competitors      | LLM     | Blocks responses that mention a competitor name (e.g., "BrandX").   |
 | Refusal Detection    | LLM     | Detects if the AI is refusing a valid request and allows a fallback. |
 | Ban Substrings       | Non-LLM | Blocks responses containing specific banned words/phrases.           |
 
@@ -75,8 +76,7 @@ Provides metadata to the user to improve the consumption experience.
 
 ## Summary of Actions
 
-When a guardrail is triggered in the Output Policy, the platform can take three primary actions:
+When a guardrail is triggered in the Output Policy, the platform can take two primary actions:
 
 - **Block:** The user never sees the AI response; instead, they see the Fallback Message.
-- **Mask/Redact:** Sensitive parts (PII, Competitors) are replaced with symbols or placeholders.
 - **Append:** The response is delivered, but with a system-generated note (e.g., Reading Time or Factual Disclaimer).

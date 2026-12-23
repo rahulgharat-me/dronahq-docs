@@ -25,10 +25,10 @@ Both place outbound calls, and picking the wrong one is the most common mistake.
 |---|---|---|
 | Unit of work | A batch of numbers | A durable, named campaign |
 | Lives on after the calls | No | Yes — with logs, recordings, and metrics |
-| Scheduling | No | Yes, with a daily calling window |
+| Scheduling | One start time for the batch, with `schedule_plan` | Yes, with a daily calling window |
 | Auto-retry | Per-call retry budget | Configurable retry waves and outcomes |
 | Per-contact variables | `dynamic_variables` on the request | Any contact field or CSV column, mapped in [`call_settings`](#call-settings) |
-| Pause / resume / stop | No | Yes |
+| Pause / resume / stop | No. Calls that haven't dialed can be [cancelled](/agents/voice-agent/api/dispatch#cancel-calls), and a scheduled batch can be [moved](/agents/voice-agent/api/dispatch#reschedule-a-dispatch) | Yes |
 | Best for | Transactional, one-off calls (an OTP callback, a triggered alert) | Outreach to a list you want to measure |
 
 Rule of thumb: if someone will later ask *"how did that campaign do?"*, use this API.
@@ -61,7 +61,7 @@ Campaign endpoints are served at the **root** of your DronaHQ host — `https://
 :::
 
 :::warning This is a server-to-server API
-Browsers cannot call these endpoints directly: the `api-key` header is not on the CORS allow-list, so a request from browser JavaScript fails its preflight. Call the API from your backend and never ship an API key to a browser or mobile client — a key is a workspace-wide secret.
+Browsers cannot call these endpoints from your own site: cross-origin requests are accepted only from DronaHQ's own app origins, so a request from your page's JavaScript fails its CORS check. Call the API from your backend and never ship an API key to a browser or mobile client — a key is a workspace-wide secret.
 :::
 
 :::note Timestamps
@@ -223,7 +223,7 @@ Values containing a comma must be quoted (`"Doe, John"`), or the row shifts by a
 | Field | Default | Description |
 |---|---|---|
 | `variables` | `[]` | One `{key, column}` per agent variable: `key` is the variable's name, `column` the contact's key or CSV header — trimmed and lower-cased, as [stored](#the-csv). A key the agent does not have is dropped; edits and contact uploads name it in `warnings`. An empty cell leaves the agent's own value for that call |
-| `transliterate_callee_names` | `false` | Stored with the campaign — the **Transliterate callee names** option on the Campaigns screen |
+| `transliterate_callee_names` | `false` | Stored with the campaign. Calls don't use it yet |
 | `retry_config` | `null` | Auto-retry, below. `null` or left out means no retries |
 
 `retry_config`:
@@ -333,12 +333,12 @@ Carry-forward is for one-off campaigns only. A recurring campaign's rule refuses
 
 ### Duplicate a campaign
 
-Send `duplicate_from_campaign_uuid` to create a new campaign from a finished one — the API version of **Relaunch** on the Campaigns screen, and it copies by the same rules:
+Send `duplicate_from_campaign_uuid` to create a new campaign from a finished one — the API version of [**Relaunch**](/agents/voice-agent/campaigns/managing-campaigns#relaunch-a-finished-campaign) on the Campaigns screen, and it copies by the same rules:
 
 | | Copied from the source unless you send it |
 |---|---|
 | `agent_uuid`, `from_phone_uuid` | ✅ |
-| `call_settings` | ✅ — variable mapping, auto-retry and transliteration |
+| `call_settings` | ✅ — variable mapping and auto-retry |
 | Contacts | ✅ when you send no `contacts` or `csv_file` |
 | Schedule | ❌ never — send `schedule_enabled` and the schedule fields again to schedule the copy |
 | `campaign_name` | ❌ — always required |
@@ -780,7 +780,7 @@ This is the part to get right. **Read `campaign_status` in the response** rather
 | `between-waves` | The primary pass is done and a retry wave is armed but hasn't fired | Nothing is dialing, so the new contacts start immediately. No pause. |
 | `stage` | The campaign is `scheduled`, or finished | The contacts are **only written**. A scheduled campaign dials them when its schedule fires; a finished one dials nothing until [Launch](#launch). |
 
-`GET /{campaign_uuid}` reports which applies as `append_mode`, before you commit to the upload.
+`GET /voice/campaigns/{campaign_uuid}` reports which applies as `append_mode`, before you commit to the upload.
 
 In the `live` and `between-waves` modes the new contacts are dialed right away, so the append fails with `404` and `Invalid agent or given agent is not published` if the campaign's agent has since been unpublished or deleted. A `stage` append is accepted; the agent is checked when those contacts are dialed.
 
@@ -981,7 +981,7 @@ curl -X PUT https://<your-dronahq-host>/voice/campaigns/<campaign-uuid>/calls/<c
 
 ## Recurring campaigns
 
-A **recurring campaign** dials the same contact list on a repeat — every day, on chosen weekdays, or on chosen dates each month — at a set time in a set timezone. It is the API version of **Repeat** on the Campaigns screen.
+A **recurring campaign** dials the same contact list on a repeat — every day, on chosen weekdays, or on chosen dates each month — at a set time in a set timezone. It is the API version of [**Repeat**](/agents/voice-agent/campaigns/recurring-campaigns) on the Campaigns screen.
 
 There are two kinds of object, and telling them apart is the whole model:
 
@@ -1049,7 +1049,7 @@ curl -X POST https://<your-dronahq-host>/voice/campaigns/recurring \
 - `recurrence_summary` is the server's reading of your rule — check that it says what you meant.
 - `next_run_at` is the first run's start, in UTC. That run already exists as a `scheduled` campaign: `next_campaign_uuid` is its `campaign_uuid`, for every [campaign endpoint](#endpoints), and `next_occurrence_date` its date in the rule's timezone. Both are `null` if the rule produced no run.
 - `invalid` counts contacts whose `number` is not E.164. They stay on the list and every run skips them, as on a campaign.
-- `allocated_slots` is concurrency reserved for every run, set from the Campaigns screen; `null` means the shared pool. It is shown here but cannot be set through the API — sending `allocated_slots` or `clear_allocation` on a create or edit is a `400`.
+- `allocated_slots` is concurrency reserved for every run, set from the Campaigns screen (see [Reserved Slots for Campaigns](/agents/voice-agent/concurrency#reserved-slots-for-campaigns)); `null` means the shared pool. It is shown here but cannot be set through the API — sending `allocated_slots` or `clear_allocation` on a create or edit is a `400`.
 - Everything create checks applies here too: the published agent, the active number with working telephony credentials, the CSV rules and the 10,000-contact limit.
 
 ### The repeat rule
@@ -1291,7 +1291,7 @@ None of them takes a body. Each answers with the same shape as an edit, where `c
 Anything else is a `409` carrying a message written to be shown to a person.
 
 :::note "Conditional" cannot be collapsed into yes or no
-Whether contacts can be added to a `queued` / `running` / `paused` campaign depends on where it is in its retry cycle, not on its status. `GET /{campaign_uuid}` answers it as `append_mode`.
+Whether contacts can be added to a `queued` / `running` / `paused` campaign depends on where it is in its retry cycle, not on its status. `GET /voice/campaigns/{campaign_uuid}` answers it as `append_mode`.
 :::
 
 ---
@@ -1350,7 +1350,7 @@ The key's permissions are checked against the campaign's voice agent, so if that
 | Idempotency key length | **255 characters** |
 | Idempotency replay window | **24 hours** |
 
-Concurrent calls are governed by your workspace's voice concurrency allocation, not by this API — a campaign dials as fast as its share of that pool allows.
+Concurrent calls are governed by your workspace's voice concurrency allocation, not by this API — a campaign dials as fast as its share of that pool allows. See [Concurrency Management](/agents/voice-agent/concurrency).
 
 ## What's Next
 

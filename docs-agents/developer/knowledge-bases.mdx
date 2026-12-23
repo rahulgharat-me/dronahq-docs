@@ -360,7 +360,7 @@ Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60
 ```
 
 - **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
-- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, folder, phone number, SIP trunk, knowledge base and structured output APIs, and adding a tool to an agent or connecting a tool account, share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
 - **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
 - **The first request failed:** the key is free again, so the retry runs.
 - The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
@@ -663,7 +663,7 @@ Every error has a `detail` field, but its shape depends on the error:
 |---|---|---|
 | `400` | Create: the embedding model isn't one of the models. Text and Q&A: the content is over 5 MB or invalid. Upload: more than 5 files. `detail` says which | Fix what the message names |
 | `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
-| `401`, `402` | Create, add and upload only: your workspace can't use this service, or its credit balance is exhausted. `detail` says which | Check your plan and credit balance |
+| `401`, `402` | Create, add, upload and search only: your workspace can't use this service, or its credit balance is exhausted. `detail` says which | Check your plan and credit balance |
 | `403` | The key lacks the **Knowledge bases** scope | Add **Knowledge bases** to the key |
 | `403` | The delete would take the knowledge base from agents outside the key's **Agent Access** | See [Keys limited to some agents](#keys-limited-to-some-agents) |
 | `404` | No knowledge base with this name in the key's workspace, or the name has characters a name can't have. Knowledge bases built by Data Agents aren't reachable through this API and are a `404` too. On a source delete: no such source | Check the name with [List knowledge bases](#list-knowledge-bases) or [List sources](#list-sources) |

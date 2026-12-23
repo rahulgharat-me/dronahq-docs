@@ -27,6 +27,10 @@ You have the following options to embed a public agent:
 
 To access these options, open your agent, click **Share** in the top bar, and set **Access** to **Public**. The embed options will appear in the right-hand panel.
 
+:::note
+The Share panel works only for an agent that has been published and whose **Chat** trigger is enabled. See [Before you share](/agents/getting-started/share-and-access-overview/public-access#before-you-share).
+:::
+
 ---
 
 ## iFrame
@@ -35,7 +39,7 @@ An iFrame embeds the agent directly inside your webpage as an inline element. Th
 
 ```html
 <iframe
-  src="https://agents.dronahq.com/chat/<agent-id>"
+  src="https://agents.dronahq.com/chat/<chat-id-or-friendly-name>"
   width="600"
   height="400"
   frameborder="0">
@@ -47,13 +51,15 @@ Adjust `width` and `height` to fit your layout. For a fully responsive embed tha
 ```html
 <div style="position: relative; width: 100%; padding-bottom: 66%;">
   <iframe
-    src="https://agents.dronahq.com/chat/<agent-id>"
+    src="https://agents.dronahq.com/chat/<chat-id-or-friendly-name>"
     style="position: absolute; inset: 0; width: 100%; height: 100%; border: none;">
   </iframe>
 </div>
 ```
 
-> 💡 **Tip:** Use `frameborder="0"` and `border: none` together to avoid double borders across different browsers.
+:::tip
+Use `frameborder="0"` and `border: none` together to avoid double borders across different browsers.
+:::
 
 ---
 
@@ -66,29 +72,42 @@ Paste the script before the closing `</body>` tag on any page where you want the
 ```html
 <script
   src="https://agents.dronahq.com/chat-bubble.js"
-  data-chat-id="<agent-id>"
+  data-chat-id="<chat-id>"
   data-color="#000000"
   data-position="right"
   data-icon="">
 </script>
 ```
 
+Copy the script from the **Chat bubble script** box in the Share panel. The panel fills in the chat ID and copies the other attributes from the **Style** tab of the [Chat Interface](/agents/getting-started/chat-interface#style) page.
+
 ### Attributes
 
 | Attribute       | Required | Description                                                             |
 | --------------- | -------- | ----------------------------------------------------------------------- |
-| `data-chat-id`  | Yes      | Your agent's unique ID — copy it from the Share panel                   |
-| `data-color`    | No       | Hex colour of the bubble button. Defaults to `#000000`                  |
-| `data-position` | No       | Screen position of the bubble — `right` (default) or `left`            |
-| `data-icon`     | No       | URL of a custom icon image to display inside the bubble button          |
+| `data-chat-id`  | Yes      | The chat ID from your agent's Chat URL. Your friendly name also works. Without it, the bubble doesn't load. |
+| `data-color`    | No       | Hex colour of the bubble button. The Share panel fills it from **Chat bubble button color** (`#000000` unless you change it). If you remove the attribute, the button has no background colour. |
+| `data-position` | No       | Screen position of the bubble — `right` (default) or `left`. The Share panel fills it from **Align chat bubble button**. |
+| `data-icon`     | No       | Image shown inside the bubble button, as an image URL or data URI. The Share panel fills it from **Chat Bubble Icon**. When empty, the bubble shows a chat icon. |
 
-> 💡 **Tip:** Set `data-color` to your brand's primary colour so the widget blends naturally into your site.
+:::note
+The attributes are copied when you copy the script. If you later change the bubble colour, position or icon on the Chat Interface page, copy the script again and replace it on your site.
+:::
+
+### What visitors see
+
+- A round button in the bottom corner of the page. A click opens the chat in a panel above it, and the button shows a close icon until the visitor closes the chat.
+- If you turned on **Show suggestion chips on the bubble launcher**, up to 3 of your suggested messages appear as chips above the button before the visitor opens the chat. A click on a chip opens the chat and sends that prompt. See [Suggested Messages](/agents/getting-started/chat-interface#suggested-messages).
+
+:::tip
+Set **Chat bubble button color** to your brand's primary colour so the bubble blends into your site.
+:::
 
 ---
 
 ## Embed Code
 
-The Embed Code is a pre-filled snippet generated directly from the Share panel — it includes your agent's ID already filled in, so you can copy and paste it without any manual edits.
+The Embed Code is a pre-filled snippet generated directly from the Share panel — it includes your agent's chat ID already filled in, so you can copy and paste it without any manual edits.
 
 To get it:
 
@@ -100,7 +119,7 @@ The snippet is an iFrame by default:
 
 ```html
 <iframe
-  src="https://agents.dronahq.com/chat/<agent-id>"
+  src="https://agents.dronahq.com/chat/<chat-id>"
   width="600"
   height="400"
   frameborder="0">

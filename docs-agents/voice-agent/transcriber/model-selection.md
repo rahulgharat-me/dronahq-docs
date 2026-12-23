@@ -36,7 +36,7 @@ The Transcriber is the Speech-to-Text (STT) layer of a Voice Agent — it conver
 | Ink Whisper | `ink-whisper` |
 
 :::note
-Ink 2 is English-only and includes native turn detection (start/end-of-turn signals). Ink Whisper supports additional languages and is used automatically when a non-English language is set.
+Ink 2 is English-only: an agent using it always transcribes in English, whatever language is set on the agent. Ink Whisper supports additional languages, so select it when callers speak a language other than English.
 :::
 
 ### Deepgram
@@ -77,7 +77,7 @@ Deepgram's domain-tuned models (e.g. `-medical`, `-phonecall`, `-finance`, `-aut
 | Scribe v2 Realtime | `scribe_v2_realtime` |
 
 :::note
- Scribe v1 is deprecated and scheduled for removal on July 9, 2026. Scribe v2 is built for batch/long-form transcription (diarization, entity detection), while Scribe v2 Realtime is optimized for low-latency, real-time agent use.
+ Scribe v1 is deprecated. Scribe v2 is built for batch/long-form transcription (diarization, entity detection), while Scribe v2 Realtime is optimized for low-latency, real-time agent use.
 :::
 
 ### Sarvam
@@ -113,8 +113,8 @@ Some speech models expose additional runtime settings that let you fine-tune how
 
 | Setting | Description |
 |---------|-------------|
-| **Smart Endpointing** | Automatically detects natural pauses and sentence boundaries to determine when to finish generating speech. This helps create more natural conversations while reducing interruptions and unnecessary latency. |
-| **Confidence Threshold** | Sets the minimum confidence required before the model commits to an endpoint or speech decision. Lower values can make responses feel faster but may increase the chance of premature cutoffs, while higher values favor accuracy at the cost of slightly higher latency. |
+| **Smart Endpointing** | Detects natural pauses and sentence boundaries to decide when the caller has finished speaking, so the agent replies at the right moment instead of interrupting or waiting too long. When it is off, only silence is used to detect the end of the caller's turn. |
+| **Confidence Threshold** | The minimum confidence a transcription must reach to be used. Speech transcribed with lower confidence is dropped instead of being sent to the LLM. Higher values filter out more misheard or noisy speech, but may also drop speech that was heard correctly. Only Deepgram and Soniox transcribers use this setting. |
 
 :::info
 Model settings are model-specific. The options shown in the Voice configuration panel will vary depending on the selected provider and model.

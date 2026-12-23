@@ -64,12 +64,29 @@ This feature helps you:
 
 For secure webhook endpoints, you can generate an API key that must be included in webhook requests.
 
-1. Click **Generate API Key** to create a new authorization token
-2. **Save your API key immediately** - Once generated, you won't be able to see it again for security reasons
-3. You can regenerate a new API key at any time if needed
+1. Click **Generate API Key**.
+2. In the **Generate API key?** dialog, click **Generate**.
+3. **Save your API key immediately.** Use the eye icon to show it and the copy icon to copy it. Once you leave the panel, you won't be able to see the full key again.
+
+API key changes take effect on the live webhook at once. You don't need to save the trigger or publish the agent.
 
 :::tip
-The agent will validate the API key before processing the request. Only requests with a valid API key will trigger your agent.
+The agent will validate the API key before processing the request. Only requests with a valid API key will trigger your agent. Without the header, the webhook replies `401` with "An API key is required in the 'api-key' header."
+:::
+
+#### Regenerating the API key
+
+Click **Regenerate**, then **Regenerate** in the dialog. Your current key stops working immediately. Update every system that calls the webhook with the new key.
+
+#### Removing the API key
+
+1. Click the trash icon next to **Regenerate**.
+2. In the **Remove API key?** dialog, click **Remove**.
+
+The key is deleted, and the webhook no longer asks for one.
+
+:::warning
+Without an API key, anyone who has the webhook URL can run your agent. Remove the key only if the URL is kept private or the endpoint doesn't need protection.
 :::
 
 #### Using the API Key
@@ -88,10 +105,6 @@ curl -X POST https://your-webhook-url \
   -H "Content-Type: application/json" \
   -d '{"message": "Hello"}'
 ```
-
-:::warning
-Make sure to save your API key somewhere safe. Once you generate it, you won't be able to see it again for security reasons. You can regenerate one at any time if needed.
-:::
 
 ### Step 5: Configure Webhook Input
 
@@ -112,22 +125,21 @@ Define the raw structure of your webhook payload:
 - **query**: Query parameters from the URL (for GET requests)
 - **headers**: HTTP headers from the request
 
-#### Descriptive Input Tab
-Provide a more descriptive, user-friendly representation of the webhook input structure.
+#### Descriptive Input Tab (coming soon)
+A more descriptive, user-friendly way to define the webhook input structure. This tab is not available yet; use the **Raw Input** tab.
 
-:::info **Header Key Normalization:**
-- All header keys are normalized internally: hyphens (`-`) become underscores (`_`), and uppercase letters become lowercase
-- **Example:** `Api-Key` → `api_key`
-- The webhook expects headers in the standard HTTP format with hyphens (`-`)
-- When accessing headers in your agent, use the normalized format (lowercase with underscores)
+:::warning Header keys
+Header keys arrive in lowercase, and hyphens stay hyphens: `Content-Type` becomes `content-type`. They are not changed to underscores, so `{{headers.content_type}}` is empty.
+
+The message template can't read a key that contains a hyphen: `{{headers.content-type}}` is left as typed. To use such a header, map it to a variable with the key `headers.content-type` (see [Map Payload Fields to Variables](#map-payload-fields-to-variables)), or pass the whole request with `{{$}}`.
 :::
 
 **Example:**
-- **Incoming Header:** `Content-Type: application/json`
-- **Access in Agent:** `{{headers.content_type}}`
+- **Incoming Header:** `Authorization: Bearer abc123`
+- **In the message template:** `{{headers.authorization}}`
 
-- **Incoming Header:** `Api-Key: your-key`
-- **Access in Agent:** `{{headers.api_key}}`
+- **Incoming Header:** `X-Request-Id: 42`
+- **In Variable Mapping:** `headers.x-request-id`
 
 :::info  Continuous Conversation Support
 To maintain a continuous conversation with the agent, include a **thread_id** in the query parameters or request body. This allows the agent to maintain context across multiple webhook calls.
@@ -156,8 +168,10 @@ Create a message template that extracts and formats data from the webhook payloa
 - **Use double brackets** to create template inputs: `{{...}}`
 - Use `{{body.key}}` to access values from the request body
 - Use `{{query.key}}` to access query parameters
-- Use `{{headers.key}}` to access header values (remember: use normalized format with underscores)
+- Use `{{headers.key}}` to access header values (lowercase, and only for keys without hyphens; see the header note above)
 - Use `{{$}}` to include the full webhook document
+- Use `[0]` for list items, for example `{{body.items[0].name}}`
+- A key that isn't in the request is replaced with nothing
 
 **Examples:**
 
@@ -185,6 +199,9 @@ Leave the message field blank to pass the entire webhook payload to your agent f
 
 #### Preview Tab
 Preview how your message template will render with sample data.
+
+#### Variable Mapping
+Below the message, **Variable Mapping** copies values from the request into the agent's variables for each run. See [Map Payload Fields to Variables](#map-payload-fields-to-variables).
 
 ### Step 7: Configure Response
 
@@ -322,25 +339,43 @@ Here's a more comprehensive example with multiple fields:
 
 ## Accessing Webhook Data in Your Agent
 
-When your agent is triggered via webhook, it receives the webhook data as context. You can reference this data in your agent instructions and tool calls:
+The webhook data reaches your agent in two ways:
 
-- **Body data**: `{{body.key}}` or `{{body.nested.key}}`
-- **Query parameters**: `{{query.param}}`
-- **Headers**: `{{headers.header_name}}` (note: use underscores, not hyphens, and lowercase)
+- **As the message.** The [message template](#step-6-configure-message) is filled in from the request and sent to the agent as the user's message. The agent reads it like any chat message.
+- **As variables.** [Variable Mapping](#map-payload-fields-to-variables) puts request values into agent variables for the run.
 
-:::important
-**Header Access Format:**
-- Headers are normalized: hyphens become underscores, uppercase becomes lowercase
-- **Example:** `Content-Type` header → access as `{{headers.content_type}}`
-- **Example:** `Api-Key` header → access as `{{headers.api_key}}`
-:::
+Placeholders such as `{{body.email}}` work only in the message template. They are not filled in inside the agent's instructions or tool settings. To use a request value there, map it to a variable and write `{{variable.NAME}}`.
 
-**Example Agent Instruction:**
+**Example:** map `body.email` to a variable called `customer_email` and `body.order_id` to `order_id`. Then write the instruction:
+
 ```
-When a webhook is received, extract the user's email from {{body.email}} and 
-their order ID from {{body.order_id}}. Check the content type from {{headers.content_type}}.
-Use the Gmail tool to send a confirmation email to the user about their order.
+Send a confirmation email to {{variable.customer_email}} about order {{variable.order_id}}.
+Use the Gmail tool.
 ```
+
+## Map Payload Fields to Variables
+
+**Variable Mapping** copies values from the incoming request into the agent's [variables](/agents/getting-started/variables) for one run. The saved values of the variables don't change: the next run starts from them again.
+
+1. Create the variables in the agent's **Variables** section first. Until the agent has one, the section shows "Define variables in the Variables section first." and **Add Mapping** is disabled.
+2. In the webhook trigger, under **Variable Mapping**, click **Add Mapping**.
+3. In the left field, type the payload key, for example `body.user.id`, `query.source` or `body.entry[0].id`. Suggestions come from the sample request captured with **Start Listening**.
+4. In **Select variable**, pick the variable to fill.
+5. Check the **Resolves to** line under the row. It shows the value from the sample request, or "(not found in sample payload)".
+6. Click **Save**.
+
+To remove a row, click its trash icon.
+
+| Case | What happens |
+|---|---|
+| The key isn't in the request | The variable keeps its saved value for that run. |
+| The value is a number, object or list | The variable gets it as JSON text. |
+| The key contains a hyphen, such as `headers.x-request-id` | It works here, unlike in the message template. |
+| You want to map one variable twice | Each variable can be used in one row only. |
+| A mapped variable is deleted | The row shows "This variable no longer exists — pick another or remove the row". |
+| A row has no payload key or no variable | **Save** stays disabled until you fix or remove the row. |
+
+The WhatsApp, Instagram and Facebook Messenger triggers have the same **Variable Mapping** section. There, payload keys start from the platform's request body, for example `entry[0].id`.
 
 ## Use Cases
 
@@ -364,5 +399,5 @@ Use the Gmail tool to send a confirmation email to the user about their order.
 - Connect your webhook trigger to a published agent
 - Configure your external application to send requests to the webhook URL
 - Monitor agent executions triggered by webhook events
-- Explore other trigger types like [Scheduler](/agents/triggers/scheduler) or [WhatsApp](/agents/triggers/whatsapp)
+- Explore other trigger types like [Scheduler](/agents/triggers/inbuilt-triggers/scheduler) or [WhatsApp](/agents/triggers/inbuilt-triggers/whatsapp)
 

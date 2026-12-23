@@ -26,25 +26,27 @@ The agent decides which tools to use and in what order, based on the goal.
 IMG
 
 ## List of Tools available:
-- [DronaHQ Tools](https://docs.dronahq.com/agents/getting-started/tools-overview/#dronahq-tools)
-- [Connector Library](https://docs.dronahq.com/agents/getting-started/tools-overview/#connector-library)
-- [Connector Query](https://docs.dronahq.com/agents/getting-started/tools-overview/#connector-query)
-- [Automations](https://docs.dronahq.com/agents/getting-started/tools-overview/#automations)
-- [Code](https://docs.dronahq.com/agents/getting-started/tools-overview/#code)
-- [MCP](https://docs.dronahq.com/agents/getting-started/tools-overview/#mcp-model-context-protocol)
-- [Inbuilt Tools](https://docs.dronahq.com/agents/getting-started/tools-overview/#inbuilt-tools)
+- [Ready Tools](#ready-tools)
+- [Connector Library](#connector-library)
+- [Automations](#automations)
+- [Code](#code)
+- [MCP](#mcp-model-context-protocol)
+- [Inbuilt Skills](#inbuilt-tools)
+- [Agents](#agents)
 
-## DronaHQ Tools
+Every tool you add also has options, such as asking the user before it runs. See [Tool Options](/agents/getting-started/tool-options).
 
-You can connect your agent to a wide range of prebuilt external apps using DronaHQ Tools, giving you access to popular services like Gmail, Slack, Google Calendar, Apollo, and more, with minimal setup and no need to build individual integrations. These tools let your agents connect directly to external apps, extend workflow capabilities, and automate interactions seamlessly.
+Two features give an agent knowledge rather than actions, and are set up outside **Add Tools**: a [Knowledge Base](/agents/getting-started/knowledge-base) for your own content, and [Memory](/agents/getting-started/memory) for what the agent remembers across and within conversations.
+
+## Ready Tools
+
+You can connect your agent to a wide range of prebuilt external apps using Ready Tools, giving you access to popular services like Gmail, Slack, Google Calendar, Apollo, and more, with minimal setup and no need to build individual integrations. These tools let your agents connect directly to external apps, extend workflow capabilities, and automate interactions seamlessly.
+
+To connect the accounts these tools use, or to try the built-in tools first, see the [Tools](/agents/workspace/tools) page.
 
 ## Connector Library
 
 A comprehensive hub to consolidate data from multiple sources. It allows you to fetch, insert, update, or remove data across various databases and APIs, providing a unified layer for data management and widget binding. You can read more about how to use the connector library.
-
-## Connector Query
-
-DronaHQ enables your controls to interact with various data sources by using data queries. With DronaHQ, you can seamlessly query most databases and APIs. You can read more about how to work with the connector query.
 
 ## Automations
 
@@ -53,6 +55,8 @@ A logic engine for hands-free operations. Use this to trigger data queries based
 ## Code
 
 A dedicated environment for custom logic that allows developers to write snippets for complex data transformations or bespoke business rules beyond standard configurations. It supports code written in JavaScript and Python.
+
+The Code tab also offers a **RestAPI** tool, which calls an HTTP endpoint without writing code. You set the URL, method, headers, query parameters and body (or import a cURL command), and can choose which fields of the response are returned to the agent. See [REST API Tool](/agents/getting-started/rest-api-tool).
 
 ## MCP (Model Context Protocol)
 
@@ -63,26 +67,33 @@ You can connect your existing MCP servers directly to DronaHQ, enabling agentic 
 - **Configuration:** Define the server name, URL, and description  
 - **Security:** Supports no authentication, access tokens, or custom headers  
 
-## Inbuilt Skills
+To add a server or connect a supported one, see [MCP Servers](/agents/workspace/mcp).
 
-To accelerate development, DronaHQ includes a suite of Inbuilt Tools that handle common utility tasks out of the box. These tools save you from writing custom logic for standard operations:
+## Inbuilt Skills {#inbuilt-tools}
+
+To accelerate development, DronaHQ includes Inbuilt Skills that handle common utility tasks out of the box. They save you from writing custom logic for standard operations:
 
 | Tool         | Purpose                                                      |
 |--------------|--------------------------------------------------------------|
 | Web Search   | Perform live searches and fetch external web data.           |
 | Google Search |Perform live searches on google search for web pages, images, videos, news, or places.|
 | Calculator   | Execute complex mathematical operations within your flows.   |
-| Time         | Handle timezone conversions and timestamp formatting.        |
+| Time         | Get the current time for any country, region or timezone. Without one, it returns UTC. |
 | Delay | Wait for a specified duration (in seconds) before executing the next step. Useful for pacing external calls, waiting for side effects, or throttling workflows. Maximum delay is 60 seconds. |
-| File Parser  | Extract structured data from uploaded files (CSV, JSON, etc.)|
-| URL Parser   | Deconstruct URLs to extract query parameters and paths.      |
+| File Parser  | Extract and parse content from documents and images (PDF, Word, PowerPoint, Excel, HTML, EPUB, images). |
+| URL Parser   | Extract and parse the content of a web page from its URL.    |
+| File Extraction | Extract structured JSON data from documents such as PDFs and images, either guided by a JSON schema you provide or automatically. |
+
+## Agents
+
+Add other agents in your workspace as tools, so your agent can hand a task to them and use the result. An agent is listed here once it is published and its **Agents** trigger is turned on. The trigger's description and inputs tell the calling agent when and how to use it. See [Agents as Tools](/agents/getting-started/agents-as-tools).
 
 ## Add Tools
 
 To give your agent more capabilities:
 1. Go to **Add Tools** in the agent builder.  
 2. Select the tools you want to include.  
-3. For **DronaHQ Tools**: Add the tool and set up a new account or use an existing one.  
+3. For **Ready Tools**: Add the tool and set up a new account or use an existing one.  
 4. For **Connector Library**, **Automations**, or **MCP**: Add new or use existing resources.  
 5. Include any inbuilt tools as needed.  
 

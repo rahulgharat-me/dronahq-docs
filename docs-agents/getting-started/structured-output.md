@@ -14,6 +14,8 @@ import Thumbnail from '@site/src/components/Thumbnail';
 
 Structured Output allows DronaHQ AI Agents to return responses in a predefined JSON schema. By enforcing a structured format, developers can validate agent responses, ensure type safety, and reliably send outputs to workflows, APIs, databases, automations, and business applications.
 
+Voice agents use structured outputs to extract data at the end of each call. See [Structured Outputs for voice agents](/agents/voice-agent/builder/structured-outputs).
+
 Common use cases include:
 
 - Sentiment analysis
@@ -48,7 +50,7 @@ Build a completely custom structured output by defining your own schema from the
 
 | Section | Fields | Description |
 |----------|---------|-------------|
-| **Schema** | Name, Description, Schema Type, Instructions | Defines the JSON structure, data types (Boolean, String, Number, Integer, Array, Object), and extraction rules for the AI response. |
+| **Schema** | Name, Description, Schema Type, Instructions | Defines the JSON structure, data types (Boolean, String, Enum, Number, Integer, Array, Object), and extraction rules for the AI response. |
 | **Advanced Settings** | Model, Temperature, Max Tokens | Configures the LLM parameters. Lower temperature values help produce more consistent and predictable structured outputs. |
 | **Test** | Tracing Run ID | Tests the schema against a live or historical execution to preview the generated JSON output. |
 
@@ -65,26 +67,23 @@ When building your custom schema, you must define the following foundational fie
    **Supported Types:**
 
 - **Boolean**: Enforces a true/false binary value. Ideal for flags like Success Evaluation or Appointment Booked.
-- **String**: Enforces text-based outputs. Ideal for Sentiment Detection or text Summarization.
-- **Number / Integer**: Enforces numerical data values. Ideal for User Ratings or counts.
+- **String**: Enforces text-based outputs. Ideal for Sentiment Detection or text Summarization. You can set a **Min Length** and **Max Length**.
+- **Enum**: Restricts the output to one of the **Allowed Values** you list, each with an optional description. Turn on **Allow multiple values** to return a list of them. A value that is not in the list is returned as `null`. Ideal for classifications such as lead status (hot, warm, cold).
+- **Number / Integer**: Enforces numerical data values. Ideal for User Ratings or counts. You can set a minimum and maximum value.
 - **Object**: Allows you to nest multiple sub-fields together. Ideal for multi-layered data like Insurance Renewal details.
 - **Array**: Enforces a structured list of items. Ideal for sequence tracking like an E-Commerce Cart.
 
-### 2. Use Templates
+### 2. Use the Library
 
-Accelerate development by selecting from pre-configured industry templates.
+Accelerate development by picking from the **Library**, a catalog of over 90 ready-to-use structured outputs. Entries are grouped by industry:
 
-### Available Templates
+| Category | Description |
+|-----------|-------------|
+| All Industries | Universal extractions that apply to any agent, in any industry. |
+| Ed Tech | Admissions, counselling and course enquiry extractions for education and training. |
+| Health Tech | Patient intake, triage and appointment extractions for clinics, hospitals and health platforms. |
 
-| Template | Data Type | Description |
-|-----------|----------|-------------|
-| User Rating | Number / Integer | Represents the user's satisfaction level based on conversation tone, sentiment, resolution quality, and overall experience. |
-| Success Evaluation | Boolean | Measures interaction success based on expected outcomes (Pass/Fail). |
-| Appointment Booked | Boolean | Tracks successful appointment bookings from customer chat. |
-| Sentiment Detection | String | Determines the emotional tone (frustration, satisfaction, urgency, politeness). Strictly classified as: Positive, Neutral, or Negative. |
-| Summarization | String | Generates a concise and clear summary capturing the user's main intent, key details, and final outcome. Must be human-readable. |
-| Insurance Renewal | Object | Extracts and structures nested policy details, renewal intent, payment status, and next actions. |
-| E-Commerce Cart | Array | A structured list tracking product actions inside an e-commerce flow. |
+Use **Search library** to find an entry. When you create a structured output, picking a Library entry fills in the form so you can adjust it. In the agent builder, the **Library** tab lets you add an entry to your agent as it is with **Add to agent**, or **Duplicate** it into an editable copy.
 
 ## Production JSON Output Examples
 
@@ -170,14 +169,14 @@ Structured Output lets you define JSON schemas to ensure AI agent responses are 
 <details>
 <summary><strong>How can I create a Structured Output schema?</strong></summary>
 
-You can either create a custom schema from scratch or use a pre-built template.
+You can either create a custom schema from scratch or start from an entry in the Library.
 
 </details>
 
 <details>
 <summary><strong>What data types are supported in Structured Output?</strong></summary>
 
-Supported types are Boolean, String, Number/Integer, Object, and Array.
+Supported types are Boolean, String, Enum, Number/Integer, Object, and Array.
 
 </details>
 
@@ -189,8 +188,8 @@ It determines how the schema is validated against the agent's raw output.
 </details>
 
 <details>
-<summary><strong>What are templates used for?</strong></summary>
+<summary><strong>What is the Library used for?</strong></summary>
 
-Templates provide pre-configured schemas for common use cases like sentiment detection, summarization, user ratings, and appointment booking.
+The Library provides ready-to-use structured outputs for common use cases, grouped into All Industries, Ed Tech and Health Tech. You can add an entry to your agent as it is, or duplicate it and edit the copy.
 
 </details>

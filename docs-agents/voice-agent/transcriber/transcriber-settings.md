@@ -29,9 +29,9 @@ Getting these settings right directly affects how accurately and quickly the age
 | Setting | Description |
 | --- | --- |
 | Smart Endpointing | Uses the model's own speech/silence detection to decide when the caller has finished speaking, instead of relying on a fixed silence timeout. |
-| Background Denoising | Filters out background noise from the input audio before transcription. |
+| Background Denoising | Ordinary background noise (such as traffic or music) is always removed from the caller's audio before transcription, whether this is on or off. Turning it on also removes other people's voices in the background, so nearby conversations are not mistaken for the caller speaking. This extra voice removal is billed per minute. |
 | Interim Results | Streams partial, in-progress transcripts as the caller is still speaking, rather than waiting for a finished utterance. |
-| Confidence Threshold | The minimum confidence score a transcribed segment must meet before it's treated as final and passed to the LLM. |
+| Confidence Threshold | The minimum confidence score a transcribed segment must meet before it's treated as final and passed to the LLM. Only Deepgram and Soniox models use it. |
 | Use Numerals | Converts spoken numbers into digit form in the transcript (e.g. "twenty" → "20"). |
 | Profanity Filter | Masks or removes profane words from the transcript. |
 | Keyterms / Keyterm Prompting | A list of words or phrases (e.g. product names, account terms) added to bias the model toward recognizing them correctly. |

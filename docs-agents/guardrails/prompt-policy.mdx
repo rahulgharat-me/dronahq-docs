@@ -13,7 +13,7 @@ import Thumbnail from '@site/src/components/Thumbnail';
 Prompt Policies act as the first line of defense in your AI agent's execution flow. They intercept user messages to prevent security breaches, maintain data privacy, and ensure content safety.The Prompt Policy is divided into specialized scanners that can be individually Enabled or Disabled based on your security requirements.
 
 :::info
-**Prerequisite:** Ensure your LLM provider (e.g., OpenAI gpt-4o) is enabled and configured with valid credentials in the Models section for these guardrails to function.
+**Prerequisite:** LLM-based scanners run on the model you pick in the model selector at the top of the policy. Ensure that model's provider (e.g., OpenAI gpt-4o) is enabled and configured with valid credentials in the Models section for these guardrails to function.
 :::
 
 Use the following tables to understand the configuration properties and behavioral logic for each scanner within the Prompt Policy.
@@ -24,14 +24,14 @@ Protect sensitive information by detecting and handling Personally Identifiable 
 
 | Feature           | Logic   | Action        | Configuration Example                                   |
 |-------------------|---------|---------------|---------------------------------------------------------|
-| PII Detection     | Non-LLM | Redact / Block| Entities: [EMAIL, PHONE_NUMBER, SSN]                    |
+| PII Detection     | Non-LLM | Redact / Block| Entities: [EMAIL_ADDRESS, PHONE_NUMBER, US_SSN]         |
 | Regex Scanner     | Non-LLM | Block         | Pattern: ^[A-Z]{2}-\d{4}$ (e.g., Internal ID)           |
-| Secrets Detection | Non-LLM | Block         | Targets: [API_KEYS, AUTH_TOKENS, PEM_KEYS]             |
+| Secrets Detection | Non-LLM | Block         | (Enable/Disable toggle) Detects API keys, tokens, passwords and other credentials |
 
 Usage Note:
 
 :::info
-PII Redaction will replace sensitive text with a placeholder like `[PII_DATA]`, allowing the LLM to understand the context without seeing the actual data.
+PII entities are grouped by region (Global, India, US, UK and more), and you choose **Redact** or **Block** for each entity you select. PII Redaction will replace sensitive text with the entity type as a placeholder, like `<EMAIL_ADDRESS>`, allowing the LLM to understand the context without seeing the actual data.
 :::
 
 ## 2. Security & Prompt Integrity
@@ -41,8 +41,8 @@ Prevent adversarial attacks designed to manipulate or bypass the agent’s core 
 | Feature           | Logic   | Primary Goal                 | Fallback Message Requirement                                   |
 |-------------------|---------|------------------------------|----------------------------------------------------------------|
 | Prompt Injection  | LLM     | Detect override attempts     | "Security violation: Unauthorized instructions detected."     |
-| Code Detection    | LLM     | Block non-natural language   | "The system only accepts natural language queries."            |
-| Invisible Text    | Non-LLM | Strip hidden characters      | (Automatic Redaction)                                          |
+| Code Detection    | LLM     | Accept only pure code; block natural language | "Your message must contain only code."         |
+| Invisible Text    | Non-LLM | Strip hidden characters, or block the message | Needed only with **Block Message**. The default action, **Redact Invisible Text**, removes the characters and lets the message through |
 
 ## 3. Moderation & Content Safety
 
@@ -50,9 +50,10 @@ Enforce organizational standards and prevent the generation of harmful content.
 
 | Feature             | Logic   | Description                   | Example Values                                   |
 |---------------------|---------|-------------------------------|--------------------------------------------------|
-| Toxicity Detection  | LLM     | Scan for harmful language     | Threshold: High/Medium/Low                       |
+| Custom Prompt       | LLM     | Block messages that break a rule you write in plain language | Policy Instructions: "Block any message that asks for medical, legal, or financial advice." |
+| Toxicity Detection  | LLM     | Scan for harmful language     | (Enable/Disable toggle)                          |
 | Ban Topics          | LLM     | Prevent off-topic chat        | Topics: ["Financial Advice", "Legal"]            |
-| Ban Competitors     | LLM     | Mask competitor names         | List: ["CompetitorA", "CompetitorB"]             |
+| Ban Competitors     | LLM     | Block competitor mentions     | List: ["CompetitorA", "CompetitorB"]             |
 | Ban Code            | LLM     | Prevent code generation       | (Enable/Disable toggle)                          |
 | Jailbreak Detection | LLM     | Detect sandbox escapes        | (Enable/Disable toggle)                          |
 | Ban Substrings      | Non-LLM | Strict phrase matching        | ["password123", "internal_db"]                   |
@@ -69,8 +70,8 @@ Enforces a maximum token count for user inputs to prevent "Prompt Stuffing" and 
 
 | Property    | Value Type | Description                                              |
 |-------------|------------|----------------------------------------------------------|
-| Max Tokens  | Integer    | Maximum allowed tokens per prompt (e.g., 500).           |
-| Action      | Dropdown   | Block or Truncate.                                       |
+| Max Tokens Allowed | Integer | Maximum allowed tokens per prompt (e.g., 500). Prompts over the limit are blocked. |
+| Fallback Message   | Text    | Message shown to the user when the prompt is blocked.    |
 
 ## Logic Type Comparison
 

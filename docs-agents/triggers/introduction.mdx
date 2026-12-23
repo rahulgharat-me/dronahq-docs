@@ -64,10 +64,12 @@ Each trigger execution is **independent and isolated**.
 An agent can have **one or multiple triggers**.
 
 ### Steps to Add a Trigger
-1. Open your agent
-2. Click **Add Trigger**
+1. Open your agent and click **Triggers** in the left menu
+2. Click **Add Trigger**. The list has two tabs: **Inbuilt Triggers** (Chat, Agents, Webhook, Scheduler, WhatsApp, Instagram, Messenger) and **Ready Triggers** (platform integrations)
 3. Select one or more trigger types
-4. Click **Add Triggers**
+4. Click **Add Triggers**. The button shows how many triggers you selected
+
+To turn a trigger off without deleting it, open the menu on its row and click **Disable**. Click **Enable** to turn it back on.
 
 Each selected trigger becomes a **new entry point** to the same agent logic.
 
@@ -76,10 +78,21 @@ Each selected trigger becomes a **new entry point** to the same agent logic.
 ## Available Trigger Types
 
 ### Chat
+Every agent has a Chat trigger. It can't be deleted or duplicated. It must be enabled before you can share the agent's chat from the **Share** panel. See [Public Access](/agents/getting-started/share-and-access-overview/public-access#before-you-share).
+
 Use this trigger for:
 - Manual testing
 - Internal conversations
 - Quick validation during development
+
+---
+
+### Agents
+Use this trigger when:
+- Other agents should be able to call this agent as a tool
+- You want to split a large task across specialised agents
+
+Configure the input schema and message template so calling agents know what to send. Once the agent is published with this trigger turned on, it appears in the **Agents** tab of **Add Tools** in your other agents. See [Agents as Tools](/agents/getting-started/agents-as-tools#make-an-agent-callable).
 
 ---
 
@@ -148,7 +161,7 @@ Examples:
 
 ---
 
-### DronaHQ Triggers
+### Ready Triggers
 Use this trigger when:
 - You need to integrate with specific platforms (Gmail, Slack, GitHub, Salesforce, etc.)
 - You want to respond to events from external applications automatically
@@ -165,11 +178,11 @@ Examples:
 - Payment processing (Stripe)
 - And 145+ more platform integrations
 
-See the [DronaHQ Triggers](/agents/triggers/dronahq-triggers) guide for the complete list of available platform triggers.
+See the [Ready Triggers](/agents/triggers/dronahq-triggers) guide for the complete list of available platform triggers.
 
 ---
 
-## Coming Soon Triggers 🚧
+## Coming Soon Triggers
 
 These triggers are not selectable yet and indicate **upcoming platform capabilities**:
 
@@ -191,13 +204,14 @@ Use this quick guide to choose the right trigger:
 | Test or chat internally | Chat |
 | No user interaction required | Scheduler |
 | Event-driven integrations | Webhook |
-| Platform-specific automation (Gmail, Slack, GitHub, etc.) | DronaHQ Triggers |
+| Platform-specific automation (Gmail, Slack, GitHub, etc.) | Ready Triggers |
+| Let other agents call this agent as a tool | Agents |
 
 ---
 
 ## Can an Agent Have Multiple Triggers?
 
-Yes ✅
+Yes.
 
 A single agent can:
 - Run on a schedule
@@ -206,7 +220,7 @@ A single agent can:
 - Monitor Gmail, Outlook, or Slack
 - Track GitHub, Jira, or Linear events
 - Process Salesforce, HubSpot, or Stripe events
-- And much more with DronaHQ Triggers
+- And much more with Ready Triggers
 
 All triggers share the **same agent instructions and tools**.
 
@@ -236,4 +250,4 @@ Explore individual trigger guides for detailed setup and behavior:
 - [WhatsApp Trigger](/agents/triggers/inbuilt-triggers/whatsapp)
 - [Instagram Trigger](/agents/triggers/inbuilt-triggers/instagram)
 - [Facebook Messenger Trigger](/agents/triggers/inbuilt-triggers/facebook)
-- [DronaHQ Triggers](/agents/triggers/dronahq-triggers) - 145+ platform-specific integrations
+- [Ready Triggers](/agents/triggers/dronahq-triggers) - 145+ platform-specific integrations

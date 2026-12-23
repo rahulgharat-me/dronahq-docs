@@ -5,7 +5,7 @@ title: "LLM Providers"
 
 # LLM Providers API
 
-The LLM Providers API lists the **language-model providers** your voice agents can run, with their models, and manages **your workspace's own key** for each one. It does what the **Models** screen does: a key you save here appears there, and the other way round.
+The LLM Providers API lists the **language-model providers** your voice agents can run, with their models, and manages **your workspace's own key** for each one. It does what the [Models](/agents/getting-started/models#use-your-own-provider-keys) screen does: a key you save here appears there, and the other way round.
 
 :::caution The key is the workspace's
 A key saved here isn't only for voice agents. Chat agents, knowledge-base embeddings and memory, structured outputs, evals and the agent builder's copilot use it too, wherever they use that provider. A change reaches them within a minute. Every provider's [detail](#get-a-provider) says so in `also_used_by`.
@@ -127,7 +127,7 @@ curl https://<your-dronahq-host>/voice/llm_providers \
 | Amazon Bedrock (`amazon_bedrock`) | `aws_access_key_id`, `aws_secret_access_key`, `aws_region` (all required), `aws_session_token` |
 | Vertex AI (`vertex_ai`) | `gcp_project`, `gcp_location`, `service_account_json` (all required) |
 
-A provider your workspace doesn't offer isn't listed.
+Which providers are listed doesn't depend on your workspace: the list has the providers in your DronaHQ deployment's catalog, so a provider in the table above that the catalog doesn't have isn't listed.
 
 ## Get a provider
 
@@ -176,7 +176,7 @@ Abridged: one model.
 
 `PUT /voice/llm_providers/{provider}/credentials`
 
-Saves your own key for the provider, or changes it. Every agent in the workspace then uses it, and so does everything listed in `also_used_by`. Saving also switches the key on.
+Saves your own key for the provider, or changes it. Every agent in the workspace then uses it, and so does everything listed in `also_used_by`. A save that sends at least one value also switches the key on. A request that sends no fields, or only `<redacted>` ones, saves nothing and leaves the key switched on or off as it was.
 
 ### Body
 

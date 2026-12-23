@@ -131,3 +131,7 @@ import TabItem from '@theme/TabItem';
 - Total credits = input credits + output credits.
 - These tables ensure transparent and predictable usage billing.
 
+Model calls that run on your own provider key don't use AI credits. See [Which Key an Agent Uses](/agents/getting-started/models#which-key-an-agent-uses).
+
+To check your balance, buy credits or set a monthly budget, see [Billing & Usage](/agents/workspace/billing).
+

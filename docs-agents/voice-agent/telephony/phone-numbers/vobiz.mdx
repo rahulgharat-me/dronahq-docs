@@ -1,0 +1,179 @@
+---
+sidebar_position: 3
+title: "Vobiz"
+---
+
+# Vobiz Phone Number
+
+Import a phone number directly from your Vobiz account and connect it to a DronaHQ voice agent.
+
+[Vobiz](https://vobiz.ai) is a programmable voice carrier with Indian numbers. If you already have a Vobiz number, you paste three values from the Vobiz Console and DronaHQ does the rest.
+
+
+## Overview
+
+When the setup is complete:
+
+1. Your agent has a real, callable Vobiz phone number attached.
+2. The agent can **place outbound calls** to any phone number.
+3. Calls are routed through Vobiz using your own Vobiz credentials.
+4. The same number can be attached to any voice agent in your workspace.
+
+:::info
+Vobiz numbers are for **outbound** calls today. Inbound calls on Vobiz numbers are coming soon. To have an agent answer incoming calls, use a [Plivo number](/agents/voice-agent/telephony/phone-numbers/plivo).
+:::
+
+
+## When to Use This
+
+Use the Vobiz phone number flow when:
+
+- You already use Vobiz, or want Indian numbers for your calls
+- Your voice agent keeps its data in India (see [India data residency](#india-data-residency))
+- You want a working agent in minutes, without operating a SIP trunk
+
+
+## Prerequisites
+
+Before you start, make sure you have:
+
+- An active Vobiz account at [console.vobiz.ai](https://console.vobiz.ai), with its KYC verification complete
+- At least one **voice-capable** phone number purchased in your Vobiz account
+- Your **Vobiz Auth ID** and **Vobiz Auth Token** (covered in Step 1 below)
+
+:::tip
+Vobiz takes about two minutes to register a number you have just bought. Calls placed from it before then fail, so wait a couple of minutes before your first test call.
+:::
+
+
+## Configure a Vobiz Number
+
+### Step 1: Locate your Vobiz credentials
+
+1. Sign in to the [Vobiz Console](https://console.vobiz.ai).
+2. Your **Auth ID** and **Auth Token** are shown on the main dashboard.
+3. Copy the **Auth ID**. It looks like `MA_XXXXXXXX`.
+4. Copy the **Auth Token** shown next to it.
+
+If you don't have a number yet, open the **DID** (numbers) section from the Console sidebar, pick a number and click **Buy**.
+
+:::warning
+Treat the **Auth Token** like a password. Anyone with this token can place calls on your Vobiz account. Never share it in screenshots, support tickets, or public channels.
+:::
+
+
+### Step 2: Open the Add Phone Number flow in DronaHQ
+
+1. Go to **DronaHQ → Voice → Phone Number / SIP**.
+2. Click **Add Phone Number**.
+3. From the provider list on the left, select **Vobiz**.
+
+
+### Step 3: Enter your Vobiz details
+
+Fill in the form with the values you collected:
+
+#### Vobiz Phone Number
+- Pick the country and enter the number. The country starts as India.
+- This must be a number you have already purchased in your Vobiz account.
+- **Required field**.
+
+#### Vobiz Auth ID
+- Paste the **Auth ID** copied from the Vobiz Console.
+- **Required field**.
+
+#### Vobiz Auth Token
+- Paste the **Auth Token** copied from the Vobiz Console.
+- The token is **encrypted** before it is saved and is never displayed again.
+- **Required field**.
+
+#### Label
+- A friendly name for the number, shown in the phone number list.
+- Examples: `Bengaluru sales line`, `Collections outbound`.
+- Optional.
+
+Click **Import from Vobiz**.
+
+
+### Step 4: Verification
+
+DronaHQ contacts Vobiz with the credentials you provided and confirms that:
+
+- The credentials are valid
+- The number belongs to that Vobiz account
+
+On success you'll see the toast **"Phone number imported from Vobiz"** and the number appears in your **Phone Numbers** list.
+
+Adding the number doesn't change how it is set up in your Vobiz account.
+
+
+### Step 5: Attach the number to a voice agent
+
+1. Open the voice agent you want to attach this number to.
+2. In the right-side panel, expand **Call Configuration → Outbound Settings**.
+3. From the **Outbound Phone Number** dropdown, select the Vobiz number you just imported.
+
+The agent can now place outbound calls from this number, which is shown as the **caller ID**.
+
+An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one. The agent's other numbers are used by naming them explicitly — for example, when you create a campaign or set a source number in a Dispatch API request.
+
+
+## What Vobiz Numbers Support
+
+| Capability | Vobiz |
+|---|---|
+| Outbound calls | ✅ Yes |
+| Inbound calls | 🚧 Coming soon |
+| Blind transfer | ✅ Yes |
+| Warm transfer (with a message, a call summary or TwiML) | ✅ Yes |
+| Machine detection (AMD), with a spoken or recorded voicemail | ✅ Yes |
+| DTMF (keypad input) | — |
+| SMS | — |
+
+Each outbound number has its own call settings under **Call Configuration → Outbound Settings**. A Vobiz number offers answering-machine detection and a sound to play until the agent speaks. Its **Ring Timeout** sets only how long a transfer target rings: the outbound call itself rings for as long as Vobiz allows. It has no per-number time limit and no keypad input. See [Call Settings](/agents/voice-agent/telephony/call-settings). A spoken voicemail can be at most 400 characters; use a recorded audio file for a longer one. The agent's total call timeout ends every call.
+
+The [Phone Numbers API](/agents/voice-agent/api/phone-numbers#call-settings) lists the same settings with their values.
+
+
+## Testing Your Setup
+
+Place a test outbound call from the same panel you used to attach the number:
+
+1. With the agent open, stay in **Call Configuration → Outbound Settings**.
+2. Confirm the **Outbound Phone Number** dropdown shows the Vobiz number you just imported.
+3. In the **Test Call** field below the dropdown, enter your own mobile number (e.g. `+919876543210`).
+4. Click **Call**.
+5. Pick up — you should hear the agent speak.
+
+
+## India Data Residency
+
+When a voice agent's **Data residency** is set to **India**, its phone numbers must be Indian (`+91`) numbers from **Plivo**, **Vobiz** or a **SIP trunk**, and the agent can't be published while it uses any other number. A Vobiz number with `+91` meets that rule. See [Data Residency](/agents/voice-agent/data-residency).
+
+For India's calling rules — the number series for promotional and service calls, and when DLT registration is needed — see Vobiz's own documentation.
+
+
+## Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| "Invalid Vobiz Auth ID or Auth Token" | Auth Token regenerated, or copied with extra characters | Copy both values again from the Vobiz Console dashboard — beware leading/trailing whitespace |
+| "This phone number isn't owned by the Vobiz account you provided" | The number belongs to another Vobiz account, or isn't purchased yet | Check the number and that the Auth ID is from the account that owns it |
+| "This phone number is already added." | The number is already in your DronaHQ workspace | Use the existing entry in the **Phone Numbers** list |
+| "Vobiz is rate-limiting these requests" | Too many requests to Vobiz in a short time | Wait a moment and try again |
+| The first calls from a new number fail | Vobiz is still registering the number you just bought | Wait about two minutes after buying the number, then call again |
+| Cannot see the token again after saving | This is by design — tokens are encrypted on save | If the token is lost, regenerate it in the Vobiz Console and re-add the number |
+
+
+## Best Practices
+
+- Rotate your **Auth Token** if you suspect it has been exposed, then re-add the number in DronaHQ.
+- Keep enough **balance** in your Vobiz account for your call volume.
+- Pick a number series that matches the kind of calls you place, as India's calling rules require.
+
+
+## What's Next
+
+- [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — the provider to use for inbound calls
+- [Twilio Phone Number](/agents/voice-agent/telephony/phone-numbers/twilio) — connect a Twilio number using the same flow
+- [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

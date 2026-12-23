@@ -11,7 +11,7 @@ The Phone Numbers API lists, adds, deletes, links and unlinks the **phone number
 
 - Look up a number's `phone_uuid` to start a [campaign](/agents/voice-agent/api/campaigns) from it.
 - Add the numbers you buy at Twilio, Plivo or Vobiz without opening DronaHQ.
-- Link a number to an agent, so the agent answers calls to it or calls from it.
+- Link a number to an agent, so the agent calls from it or, on a Plivo number, answers calls to it.
 - Set how calls from a number behave: leave a voicemail on an answering machine, ring for longer, limit the call.
 - Take a number away from an agent, or out of the workspace, when you stop using it.
 
@@ -146,7 +146,7 @@ curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
 | `provider` | `twilio`, `plivo`, `vobiz` or `sip` |
 | `agents` | The agents the number is linked to, with their names. Only agents the key can access are listed |
 | `other_agents_linked` | How many more agents the number is linked to, outside the key's Agent Access. Always `0` for a key set to All Agents |
-| `is_linked` | `true` when the number is linked to any agent, including agents the key can't access |
+| `is_linked` | `true` when the number is linked to any agent, including agents the key can't access and agents that were deleted while linked. A number whose only link is to a deleted agent reads `is_linked: true` with an empty `agents` and `other_agents_linked: 0` |
 | `capabilities` | What the number can do, as the provider reported it when the number was added: `voice`, `sms`, `mms`, `fax`. `sms_enabled` is the value you sent on add. The builder's SMS tool offers a number when `sms` or `sms_enabled` is `true` |
 | `sip_trunk_uuid` | For a `sip` number, the SIP trunk it calls through. Otherwise `null` |
 | `inbound_taken_elsewhere` | `true` when an agent already answers inbound calls on this number. A number answers inbound calls for one agent only; outbound calls from it aren't affected |
@@ -237,7 +237,7 @@ Adds a number you already own at a provider, as **Add Phone Number** does in the
 |---|---|---|---|
 | `provider` | string | Yes | `twilio`, `plivo`, `vobiz` or `sip`. See [List providers](#list-providers) |
 | `phone_number` | string | Yes | The number in E.164, for example `+14155550100` |
-| `auth_config` | object | Yes | The provider's credentials. See below. Every value is a string |
+| `auth_config` | object | No | The provider's credentials. See below. Every value is a string. Defaults to `{}`, but every provider needs its credentials: an add without them is a `400` |
 | `label` | string | No | A name for the number, up to 128 characters |
 | `country_code` | string | No | The number's two-letter country code, for example `US`. Up to 8 characters |
 | `country_label` | string | No | The country's name. Up to 128 characters |
@@ -309,7 +309,7 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
 ```
 
 - **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
-- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, folder, phone number, SIP trunk, knowledge base and structured output APIs, and adding a tool to an agent or connecting a tool account, share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
 - **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
 - **The first request failed:** the key is free again, so the retry runs.
 - The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
@@ -355,11 +355,11 @@ A second delete of the same number returns `404`.
 
 Links the number to an agent, as picking it in the agent's **Call Configuration** does in the app. The number is added to the agent's inbound or outbound numbers; numbers already there stay.
 
-- **Inbound**: the agent answers calls to this number. A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
+- **Inbound**: the agent answers calls to this number. Only **Plivo** numbers receive inbound calls; inbound calls on Twilio, Vobiz and SIP numbers are coming soon (see [Telephony](/agents/voice-agent/telephony/introduction)). An inbound link to another provider's number is saved, but no calls reach the agent through it. A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
 - **Outbound**: the agent can call from this number. Several agents can call from the same number. The agent's **default** outbound number is the one a [dispatch](/agents/voice-agent/api/dispatch) that sends no `source_phone_number` calls from. An agent's first outbound number becomes its default.
 
 :::note Publish to make it live
-Linking changes the agent's **draft**. Inbound calls to the number reach the agent, and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
+Linking changes the agent's **draft**. Inbound calls to the number reach the agent (Plivo numbers only), and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
 :::
 
 ### Body
@@ -371,19 +371,26 @@ Linking changes the agent's **draft**. Inbound calls to the number reach the age
 | `is_default` | boolean | No | Outbound only: `true` makes this the agent's default outbound number. Default `false`, which leaves the agent's default where it is |
 | `settings` | object | No | Outbound only: the number's [call settings](#call-settings) |
 
-An unknown field, a `direction` other than `inbound` or `outbound`, or `is_default` or `settings` with `inbound` is rejected with `422`.
+An unknown field, a `direction` other than `inbound` or `outbound`, or, with `inbound`, `is_default: true` or a `settings` other than `null` is rejected with `422`. With `inbound`, `is_default: false` and `settings: null` are accepted and do nothing.
 
 ### Call settings
 
 `settings` says how calls **from this number** behave, as the number's settings in **Call Configuration** do. Inbound calls don't read them. Which ones a number takes depends on its provider:
 
-| Setting | Values | Twilio, Plivo | Vobiz | SIP |
-|---|---|---|---|---|
-| `timeout` | Seconds to ring before it counts as not answered: `"15"`, `"30"`, `"60"` (default) or `"90"` | ✅ | ✅ | ✅ |
-| `timeLimit` | The longest the call may last, in seconds: `"300"`, `"600"`, `"900"` (default), `"1800"` or `"3600"`. The agent's total call timeout (`config.call.conversationSettings.totalCallTimeout`) also ends the call, so set both | ✅ | ❌ | ❌ |
-| `amd` | Answering-machine detection: `false` (default), or an object. See below | ✅ | ✅ | ❌ |
-| `dtmf` | `true` or `false` (default): keypad input during the call | ✅ | ❌ | ✅ |
-| `connectSound` | Played from the answer until the agent speaks: `{"sound": "off"}` (default), `{"sound": "ring"}`, or `{"sound": "custom", "url": "https://…"}` | ✅ | ✅ | ✅ |
+| Setting | Values | Twilio | Plivo | Vobiz | SIP |
+|---|---|---|---|---|---|
+| `timeout` | Seconds to ring before it counts as not answered: `"15"`, `"30"`, `"60"` (default) or `"90"` | ✅ | ✅ | ⚠️ | ✅ |
+| `timeLimit` | The longest the call may last, in seconds: `"300"`, `"600"`, `"900"` (default), `"1800"` or `"3600"`. The agent's total call timeout (`config.call.conversationSettings.totalCallTimeout`) also ends the call, so set both | ⚠️ | ✅ | ❌ | ❌ |
+| `amd` | Answering-machine detection: `false` (default), or an object. See below | ✅ | ✅ | ✅ | ❌ |
+| `dtmf` | `true` or `false` (default): keypad input during the call | ✅ | ✅ | ❌ | ✅ |
+| `connectSound` | Played from the answer until the agent speaks: `{"sound": "off"}` (default), `{"sound": "ring"}`, or `{"sound": "custom", "url": "https://…"}` | ✅ | ✅ | ✅ | ✅ |
+
+:::warning
+- On **Twilio**, `timeLimit` is saved but calls end at the agent's total call timeout. Set `totalCallTimeout` to limit Twilio calls.
+- On **Vobiz**, `timeout` sets only how long a transfer target rings. The outbound call itself rings for as long as Vobiz allows.
+:::
+
+The [Call Settings](/agents/voice-agent/telephony/call-settings) page explains each setting as it appears in the builder.
 
 [List providers](#list-providers) returns the exact values for your workspace. A setting or a value the number doesn't take is a `422` that lists what it takes, and nothing is saved.
 
@@ -531,7 +538,7 @@ Every error has a `detail` field, but its shape depends on the error:
 |---|---|
 | A string, for example `"Phone number not found."` | `401` and `403` from the key or its Agent Access, `404` for a number or, on link, an agent, and `400`, `409` and `503` from the `Idempotency-Key` |
 | An object with a `message` | A call setting the number doesn't take (`422` on link), a number or credentials the provider refused (`400`), a SIP trunk that wasn't found (`404`), a number that is already added (`409`), a number another agent answers on (`409` on link, with `inbound_taken_by`), and `500` |
-| An array of errors | A body that fails validation (`422`): an unknown field, a missing `provider` or `phone_number`, a value that isn't a string in `auth_config`, a field over its length limit, an empty `agent_uuids`, or on link a missing `agent_uuid`, a wrong `direction`, or `is_default` or `settings` with `inbound` |
+| An array of errors | A body that fails validation (`422`): an unknown field, a missing `provider` or `phone_number`, a value that isn't a string in `auth_config`, a field over its length limit, an empty `agent_uuids`, or on link a missing `agent_uuid`, a wrong `direction`, or `is_default: true` or a non-null `settings` with `inbound` |
 
 ```json
 { "detail": { "status": "error", "message": "This phone number is already added." } }

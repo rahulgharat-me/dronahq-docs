@@ -82,7 +82,7 @@ With this scope, the key may also link any output to its own agents, through the
 
 ## The definition
 
-Create, Update and Test take the same fields, and every response returns them:
+Create and Update take these fields, and every response returns them. Test takes the same fields except `description`: sending it to Test is a `422`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -106,7 +106,13 @@ Create, Update and Test take the same fields, and every response returns them:
 The easiest way to get a valid `schema_config` for a complicated output is to build it once on the **Structured Output** screen and read it back with [Get a structured output](#get-a-structured-output).
 
 :::note What is checked when you save
-- The fields and their types, an `enum` with no values or repeated values, and `multiple` on anything but an `enum`. These are a `422`, or a `400` for the enum rules.
+- The fields and their types. These are a `422`.
+- The enum rules. These are a `400`:
+  - An `enum` output needs an `enum` list that isn't empty.
+  - Each value must be a non-empty string, and the values must be unique, ignoring case.
+  - `enum_descriptions` must be an object whose keys are non-empty strings and whose values are strings. A key that matches no value is allowed.
+  - `multiple` must be `true` or `false`, and only an `enum` can set it to `true`.
+  - The same rules apply to every entry in `properties`, at any depth: a property of type `enum` needs its own `enum` list, and its `enum_descriptions` and `multiple` are checked the same way.
 - A regex output's pattern: it must be present and valid, can't use lookarounds (`(?=`, `(?<=`, …) or backreferences (`\1`), and an `object` can't be extracted with a regex. These are a `422`.
 - The instruction and the other keys in `schema_config` aren't checked. A misspelt key is saved and has no effect.
 :::
@@ -247,7 +253,7 @@ Idempotency-Key: 6f1c2b9e-0d7a-4c55-9e3b-2a8f4d1c7e60
 ```
 
 - **Same key, same request:** the first response comes back and nothing is made twice, for 24 hours.
-- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **Same key, different request:** `409`. Use a new key for every other request. The campaign, voice agent, folder, phone number, SIP trunk, knowledge base and structured output APIs, and adding a tool to an agent or connecting a tool account, share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
 - **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
 - **The first request failed:** the key is free again, so the retry runs.
 - The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
@@ -337,7 +343,7 @@ Runs one structured output over a finished voice call or chat and returns the re
 | `agent_type` | string | Yes | `voice` when `run_id` is a call, `chat` when it's a chat run |
 | `run_id` | string | Yes | A call's `call_id` from the [Call Data API](/agents/voice-agent/api/calls), or a chat run's id from the agent's traces |
 | `output_id` | string | One of these two | A saved structured output, or a library id |
-| `structured_output` | object | One of these two | An unsaved definition: the fields of [the definition](#the-definition), with `schema_type` required and `name` optional |
+| `structured_output` | object | One of these two | An unsaved definition: the fields of [the definition](#the-definition), with `schema_type` required and `name` optional. `description` isn't taken here: sending it is a `422` |
 
 ### Example request
 

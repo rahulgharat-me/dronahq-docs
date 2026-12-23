@@ -1,0 +1,1138 @@
+---
+sidebar_position: 6.7
+title: "Tools"
+---
+
+# Tools API
+
+The Tools API changes a voice agent's tools one at a time, and shows what you can add. A tool is something the agent can do during a call: call your API, run a script, transfer the call, search the web, send an email from Gmail, or hand a task to another agent. With these endpoints you can browse the tools your workspace offers, add one to an agent, change its settings, remove it, and connect the accounts that Ready Tools use.
+
+The [Voice Agents API](/agents/voice-agent/api/voice-agents#tools) can also create and edit HTTP tools as part of a whole agent update. This API covers every kind of tool, and changes one tool without sending the rest of the agent.
+
+## When to Use This
+
+- Add a Ready Tools action, such as sending an email from Gmail, to an agent from your own product, and connect the account it uses.
+- Give an agent call control: transfer the call, send DTMF digits or text the caller.
+- Turn one tool off, or change what the agent says while it runs, without sending the rest of the agent.
+- Find which agents lose a tool when you disconnect an account.
+
+## Prerequisites
+
+- An [API Key](/agents/developer/api-keys) with the scope for the endpoints you call:
+  - **Voice agents**, or the older **Agent Creator**: an agent's tools, under `/voice/agents/{agent_uuid}/tools`. Adding a tool is a change to the agent.
+  - **Tools**: the catalog and the accounts, under `/voice/tools`. No older scope gives it.
+- A key that looks things up in the catalog and then adds tools needs both. Each scope gives read and write access. Error messages name them `agents:read`, `agents:write`, `tools:read` and `tools:write`.
+- The key's **Agent Access** sets which agents' tools it can read and change. A request for an agent that isn't on a **Specific agents** list fails with `403`. The catalog and the accounts belong to the workspace, so Agent Access doesn't limit them.
+
+## Authentication
+
+Every request must include your key, in the **`api-key`** header or as a Bearer token. See [API Keys](/agents/developer/api-keys) for how to create one. The examples on this page use `api-key`.
+
+```
+api-key: sk_<your-secret>
+```
+
+or
+
+```
+Authorization: Bearer sk_<your-secret>
+```
+
+Every request made with one of your keys is recorded in [Request Logs](/agents/developer/request-logs), including the failures.
+
+:::note Base path
+These endpoints are served at the **root** of your DronaHQ host: `https://<your-dronahq-host>/voice/agents/{agent_uuid}/tools` and `https://<your-dronahq-host>/voice/tools`. There is no `/api/v1` prefix.
+:::
+
+:::warning Responses contain your secrets
+[Get a tool](#get-a-tool) returns an HTTP tool as stored, including its fixed values, such as an `x-api-key` header. Call this API from your backend, and don't log full responses. The `credentials` and `auth_config` you send to [connect an account](#connect-an-account) are never returned.
+:::
+
+## Endpoints
+
+| Method | Path | Scope | What it does |
+|---|---|---|---|
+| `GET` | `/voice/agents/{agent_uuid}/tools` | Voice agents | [List an agent's tools](#list-an-agents-tools) |
+| `GET` | `/voice/agents/{agent_uuid}/tools/{tool_id}` | Voice agents | [Get a tool](#get-a-tool) |
+| `POST` | `/voice/agents/{agent_uuid}/tools` | Voice agents | [Add a tool](#add-a-tool) |
+| `PATCH` | `/voice/agents/{agent_uuid}/tools/{tool_id}` | Voice agents | [Update a tool](#update-a-tool) |
+| `DELETE` | `/voice/agents/{agent_uuid}/tools/{tool_id}` | Voice agents | [Remove a tool](#remove-a-tool), or one of its actions |
+| `GET` | `/voice/tools/catalog` | Tools | [List tool kinds](#list-tool-kinds) |
+| `GET` | `/voice/tools/catalog/{kind}` | Tools | [List what you can add](#list-what-you-can-add) of one kind |
+| `GET` | `/voice/tools/catalog/{kind}/{item_id}` | Tools | [Get a catalog item](#get-a-catalog-item), with a ready-made add body |
+| `GET` | `/voice/tools/accounts` | Tools | [List accounts](#list-accounts) |
+| `POST` | `/voice/tools/accounts` | Tools | [Connect an account](#connect-an-account) |
+| `GET` | `/voice/tools/accounts/{account_id}` | Tools | [Get an account](#get-an-account), and check whether it is connected |
+| `POST` | `/voice/tools/accounts/{account_id}/reconnect` | Tools | [Reconnect an account](#reconnect-an-account) |
+| `DELETE` | `/voice/tools/accounts/{account_id}` | Tools | [Disconnect an account](#disconnect-an-account) |
+
+`agent_uuid` is the agent's id from [List agents](/agents/voice-agent/api/voice-agents#list-agents). `tool_id` is a tool's `id` from [List an agent's tools](#list-an-agents-tools).
+
+## Tool kinds
+
+Every tool has a `kind`. You choose it when you add the tool, and it decides which fields the add request takes.
+
+| `kind` | What it is | Add it with | Account |
+|---|---|---|---|
+| `http` | Calls an HTTP endpoint you describe: method, URL, parameters | `http` | – |
+| `code` | Runs a JavaScript or Python script you write | `name`, `description`, `language`, `script` | – |
+| `voice_tool` | Call control: **Transfer Call**, **Send DTMF** and **Send Text** | `key` | – |
+| `inbuilt_tool` | Built-in skills, such as **Web Search**, **Calculator** and **Time** | `key` | – |
+| `ready_tool` | Ready Tools: prebuilt integrations, such as Gmail, Slack and HubSpot | `slug`, `actions` | A Ready Tools account, which you can [connect with this API](#connect-an-account) |
+| `dronahq_mcp` | DronaHQ MCP servers | `mcp_id`, `actions` | An account connected in the DronaHQ app |
+| `custom_mcp` | MCP servers your workspace added in the app | `server_id`, `actions` | – |
+| `agent` | Hands a task to another agent of your workspace. That agent must be deployed and have an active Agent trigger | `agent_uuid` | – |
+| `connector` | One query of a DronaHQ Studio connector: your workspace's own, or one DronaHQ shares | `connector_id`, `action` | For a connector DronaHQ shares, an account connected in DronaHQ Studio |
+| `automation` | Runs one of your workspace's DronaHQ automations that start from a webhook | `automation_id` | – |
+
+`ready_tool`, `dronahq_mcp` and `custom_mcp` tools have **actions**. The agent gets one tool per toolkit or server, holding the actions it may call. Each action counts as one tool towards your plan's tool limit.
+
+Ending the call is not a tool here: it is the **Terminate Call** setting, in `config.call`. Knowledge-base search comes from the knowledge bases attached in `config.knowledge_base`. Both are set with [Update an agent](/agents/voice-agent/api/voice-agents#config).
+
+## Draft and published
+
+Adding, changing and removing a tool changes the agent's **draft**, as the builder does. Inbound numbers, dispatch and campaigns run the **published** version, so they don't use the change until you publish. See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
+
+To publish in the same request, send `"publish": true`. `release_notes` and `release_type` work as they do on the Voice Agents API (see [Release notes](/agents/voice-agent/api/voice-agents#release-notes)): they need `"publish": true`, and without it the request is a `422` and nothing is saved. To remove a tool, they are query parameters instead: `?publish=true`.
+
+Making several changes? Leave `publish` out, then publish once at the end with [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent) and `{"publish": true}`: one version instead of one per change.
+
+Every add, update and remove response has `publish_state`:
+
+| `publish_state` | Means |
+|---|---|
+| `not_published` | The agent has never been published |
+| `unpublished_changes` | The draft differs from the published version, which live calls still run |
+| `up_to_date` | Live calls run what the draft holds |
+
+The response has `publish` only when you asked to publish. It reads as on the Voice Agents API: `{"published": true, "version": "0.2.0", …}`, or `{"published": false, "error": "…"}` when the publish failed. A failed publish keeps your change in the draft: publish again with [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent).
+
+## The tool object
+
+List, add, update and remove return each tool in a short form. Which fields it has depends on the kind.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | The tool's id. Use it as `tool_id` |
+| `name` | string | The tool's name. For a Ready Tools or MCP tool, the toolkit's or server's name. For a voice or inbuilt tool, its display name, such as `Transfer Call` |
+| `kind` | string | One of the [tool kinds](#tool-kinds) |
+| `tool_type` | string | The kind as the builder stores it, for example `composio` for `ready_tool` and `code_block` for `code` |
+| `active` | boolean | `false`: the tool is kept but hidden from the agent |
+| `description` | string | What the tool does. The agent reads it to decide when to call the tool |
+| `key` | string | Voice and inbuilt tools: which one it is, such as `transfer_call` |
+| `timeout_ms` | integer | The tool's timeout, when it has one. Set it with `timeout_ms` on HTTP and code tools |
+| `settings` | object | Tools without actions: what the agent says and plays while the tool runs. See [Tool settings](#tool-settings) |
+| `actions` | array | Tools with actions: one entry per action, `{"key", "name", …}` plus that action's [settings](#tool-settings) |
+| `slug` | string | `ready_tool`: the toolkit |
+| `mcp_id` | integer | `dronahq_mcp`: the server |
+| `server_id` | string | `custom_mcp`: the server |
+| `account_id` | string or integer | `ready_tool`, `dronahq_mcp` and a shared `connector`: the account the tool uses, or `null` |
+| `account_variable` | string | The variable the tool reads its account id from at call time, when one was set in the builder. Otherwise `null`. Attaching an `account_id` through this API clears it |
+| `is_configured` | boolean | `true` when the tool has an account to use. `false`: its calls fail until you attach one |
+| `connector_id` | string | `connector`: the connector |
+| `action` | string | `connector`: the connector's query |
+| `shared_connector` | boolean | `connector`: `true` for a connector DronaHQ shares |
+| `automation_id` | string | `automation`: the automation |
+| `agent_uuid` | string | `agent`: the agent it hands tasks to |
+| `transfer_destinations` | array | `transfer_call` only. See [Transfer destinations](#transfer-destinations) |
+| `send_text` | object | `send_text` only. See [Send Text settings](#send-text-settings) |
+
+---
+
+## List an agent's tools
+
+`GET /voice/agents/{agent_uuid}/tools`
+
+Returns every tool in the agent's draft, in the [short form](#the-tool-object). There is no paging: the whole list comes at once.
+
+```bash
+curl https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "count": 2,
+  "tools": [
+    {
+      "id": "f4513ecc-50e6-41c5-8961-27e5ece2824c",
+      "name": "lookup_order",
+      "kind": "http",
+      "tool_type": "http",
+      "active": true,
+      "description": "Look up an order by its id. Returns its status and delivery date.",
+      "timeout_ms": 10000,
+      "settings": {
+        "voice_configuration": { "requestStart": { "messageOption": "default", "customMessage": "", "waitForMessage": false, "endAfterMessage": false, "conditions": [{ "parameter": "", "operator": "", "value": "" }] } },
+        "bgtoolcall_configuration": { "sound": "keyboard2", "customUrl": "", "volume": 0.3 },
+        "async_execution": false,
+        "user_confirmation": false,
+        "transform": null
+      }
+    },
+    {
+      "id": "0c7d9e2a-4b6f-4a1d-8e3c-5f7a9b1c3d5e",
+      "name": "Gmail",
+      "kind": "ready_tool",
+      "tool_type": "composio",
+      "active": true,
+      "description": "…",
+      "timeout_ms": 10000,
+      "slug": "gmail",
+      "actions": [
+        { "key": "GMAIL_SEND_EMAIL", "name": "…", "voice_configuration": { "…": "…" }, "bgtoolcall_configuration": { "…": "…" }, "async_execution": false, "user_confirmation": false, "transform": null }
+      ],
+      "account_id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+      "account_variable": null,
+      "is_configured": true
+    }
+  ]
+}
+```
+
+---
+
+## Get a tool
+
+`GET /voice/agents/{agent_uuid}/tools/{tool_id}`
+
+Returns one tool twice: `summary`, in the [short form](#the-tool-object), and `tool`, the whole entry exactly as [Get an agent](/agents/voice-agent/api/voice-agents#get-an-agent) returns it in `tools`. You can send `tool` unchanged to another agent to [copy it](/agents/voice-agent/api/voice-agents#copy-a-tool-from-another-agent).
+
+```bash
+curl https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools/f4513ecc-50e6-41c5-8961-27e5ece2824c \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "summary": { "id": "f4513ecc-50e6-41c5-8961-27e5ece2824c", "name": "lookup_order", "kind": "http", "…": "…" },
+  "tool": { "id": "f4513ecc-50e6-41c5-8961-27e5ece2824c", "name": "lookup_order", "tool_type": "http", "metadata": { "…": "…" }, "…": "…" }
+}
+```
+
+A `tool_id` the agent doesn't have is a `404`: `Tool '…' not found on this agent.`
+
+---
+
+## Add a tool
+
+`POST /voice/agents/{agent_uuid}/tools`
+
+Adds one tool to the agent's draft. To find what you can add, and get a body to start from, use [Get a catalog item](#get-a-catalog-item): its `example` is an add body.
+
+### Body
+
+These fields work for every kind:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | string | Yes | One of the [tool kinds](#tool-kinds) |
+| `settings` | object | No | What the agent says and plays while the tool runs. See [Tool settings](#tool-settings). On a tool with actions, they apply to the actions named in this request |
+| `publish` | boolean | No | `true` publishes the agent after the add. Default `false` |
+| `release_notes` | string | No | Only with `publish: true`. See [Release notes](/agents/voice-agent/api/voice-agents#release-notes) |
+| `release_type` | string | No | `major`, `minor` (default) or `patch`. Only with `publish: true` |
+
+The other fields depend on the kind:
+
+| `kind` | Fields |
+|---|---|
+| `http` | `http` (required): the [HTTP tool fields](/agents/voice-agent/api/voice-agents#http-tool-fields). `name`, `description` and `url` are required. `id` is refused: change an existing tool with [Update a tool](#update-a-tool) |
+| `code` | `name`, `description`, `language` and `script` (required), `parameters`, `timeout_ms`. See [Code tools](#code-tools) |
+| `voice_tool` | `key` (required): `transfer_call`, `send_dtmf` or `send_text`. `transfer_destinations` for `transfer_call`, `send_text` for `send_text`. See [Voice tools](#voice-tools) |
+| `inbuilt_tool` | `key` (required). See [Inbuilt tools](#inbuilt-tools) |
+| `ready_tool` | `slug` and `actions` (required), `account_id`. See [Tools with actions](#tools-with-actions) |
+| `dronahq_mcp` | `mcp_id` and `actions` (required), `account_id` |
+| `custom_mcp` | `server_id` and `actions` (required) |
+| `agent` | `agent_uuid` (required): an `id` from [List what you can add](#list-what-you-can-add) with `agent` |
+| `connector` | `connector_id` and `action` (required), `account_id`. See [Connector and automation tools](#connector-and-automation-tools) |
+| `automation` | `automation_id` (required) |
+
+- A field another kind uses is refused with `422`, for example `['key'] don't apply to http tools`. A missing one is a `422` too: `code tools need script`.
+- An unknown field is a `422`.
+
+### HTTP tools
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kind": "http",
+    "http": {
+      "name": "lookup_order",
+      "description": "Look up an order by its id. Returns its status and delivery date.",
+      "method": "GET",
+      "url": "https://api.example.com/orders/{{order_id}}",
+      "parameters": [
+        { "name": "order_id", "in": "path", "required": true, "description": "The order id the caller gives." },
+        { "name": "x-api-key", "in": "header", "value": "<your-api-key>" }
+      ]
+    }
+  }'
+```
+
+The name follows the [name rules](/agents/voice-agent/api/voice-agents#http-tool-fields): it starts with a letter or `_`, then has only letters, digits, `_` and `-`, up to 64 characters, and some names are reserved. A bad field in `http` is a `422` that names it, for example `http.method: …`.
+
+### Code tools
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | Yes | The function name the agent sees. The same [name rules](/agents/voice-agent/api/voice-agents#http-tool-fields) as an HTTP tool |
+| `description` | string | Yes | When to call the tool and what it returns. Up to 4,000 characters |
+| `language` | string | Yes | `javascript` or `python` |
+| `script` | string | Yes | The code, up to 100,000 characters |
+| `parameters` | array | No | The script's inputs, with the [parameter fields](/agents/voice-agent/api/voice-agents#parameter-fields) |
+| `timeout_ms` | integer | No | 1000 to 120000. Default `10000` |
+
+How the script runs:
+
+- The script is the **body of a function**. Each parameter is a variable of the same name, and what the script `return`s is the tool's result. Don't wrap it in a `main` function: nothing calls it, so the tool returns nothing.
+- **JavaScript:** line breaks and tabs are turned into spaces before the script runs, so a `//` comment hides everything after it. Use `/* … */` comments, and end each statement with `;`.
+- **Python:** `import` statements are refused. Load a module with `import_module("name")`; only the modules the sandbox allows can be loaded.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kind": "code",
+    "name": "add_days",
+    "description": "Add days to a date.",
+    "language": "javascript",
+    "script": "return { date: new Date(Date.parse(date) + days * 864e5).toISOString() };",
+    "parameters": [
+      { "name": "date", "required": true },
+      { "name": "days", "type": "integer" }
+    ]
+  }'
+```
+
+### Voice tools
+
+| `key` | Name | What it does |
+|---|---|---|
+| `transfer_call` | Transfer Call | Transfers the caller to one of the destinations in `transfer_destinations`. Without destinations, it has nowhere to transfer to |
+| `send_dtmf` | Send DTMF | Sends touch-tone digits during the call, to move through phone menus or enter extensions, PINs or confirmation digits. Supports `0`-`9`, `*`, `#`, `A`-`D`, and `,` for a half-second pause |
+| `send_text` | Send Text | Sends the customer an SMS during the call, for a link, a code or an address that is easier to read than to hear. Say in the agent's instructions when to use it |
+
+An unknown `key` is a `422` that lists the valid ones.
+
+#### Transfer destinations
+
+`transfer_destinations` is the list of places **Transfer Call** can send the caller:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | string | Yes | `phone` or `sip` |
+| `name` | string | Yes | 1 to 64 letters, digits, `_` or `-`, unique in the list. The agent picks a destination by this name |
+| `phone_number` | string | For `phone` | E.164 with a leading `+`, such as `+14155550100` |
+| `sip_uri` | string | For `sip` | Like `sip:user@host`, with an optional `:port` |
+| `extension` | string | No | |
+| `caller_id` | string | No | E.164 |
+| `transfer_plan` | object | No | How the transfer is made. Default `{"mode": "blind"}` |
+| `id` | string | No | The row's id. One you send back is kept; a new row gets one |
+
+`transfer_plan.mode`:
+
+| `mode` | What happens |
+|---|---|
+| `blind` | The call is forwarded with no further information. The default |
+| `blind_summary` | Like `blind`, with a short summary of why the call is coming in an `X-Transfer-Summary` SIP header. Meant for `sip` destinations: a phone number can't carry SIP headers |
+| `warm_transfer_with_message` | The person who answers hears a handoff message before the caller is connected: one the agent writes, or else `operator_message` (up to 400 characters) |
+| `warm_transfer_with_summary` | The person who answers hears a summary of the conversation. `system_message` (up to 2,000 characters) tells it how to write the summary |
+| `warm_transfer_with_twiml` | The person who answers hears `custom_twiml`: TwiML verbs such as `<Say>` and `<Play>`, up to 600 characters, without `<Response>` or `<?xml>`. Required for this mode, and refused with any other |
+
+```json
+{
+  "kind": "voice_tool",
+  "key": "transfer_call",
+  "transfer_destinations": [
+    { "kind": "phone", "name": "support", "phone_number": "+14155550100", "transfer_plan": { "mode": "blind" } }
+  ]
+}
+```
+
+#### Send Text settings
+
+`send_text` presets the text. Every field is optional:
+
+| Field | What it does | Left out |
+|---|---|---|
+| `from_phone_uuid` | The number the text is sent from: a `phone_uuid` from [List numbers](/agents/voice-agent/api/phone-numbers#list-numbers). It must be one of your workspace's numbers | The call's own number |
+| `to_phone_number` | Who gets the text: an E.164 number, or a placeholder such as `{{variable.NAME}}` | The customer on the call |
+| `message_body` | A fixed text, up to 1,600 characters | The agent writes it |
+
+Another field in `send_text` is a `422`.
+
+### Inbuilt tools
+
+| `key` | Name | What it does |
+|---|---|---|
+| `web_search_tool` | Web Search | Searches the internet and returns real-time results |
+| `google_search_tool` | Google Search | Google searches for web pages, images, videos, news or places. Uses 1 credit per search query |
+| `calculator_tool` | Calculator | Basic and advanced calculations |
+| `time_tool` | Time | The current time for any country, region or timezone |
+| `delay_tool` | Delay | Waits a number of seconds before the next step, up to 60 |
+| `file_parser_tool` | File Parser | Reads documents and images (PDF, Word, PowerPoint, Excel, HTML, EPUB, images). Uses 10 credits per document page or image |
+| `url_parser_tool` | URL Parser | Reads the content of a web page |
+
+### Tools with actions
+
+`ready_tool`, `dronahq_mcp` and `custom_mcp` take `actions`: the action keys the agent may call, up to 100. Get them from [Get a catalog item](#get-a-catalog-item), in `actions[].key`.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{ "kind": "ready_tool", "slug": "gmail", "actions": ["GMAIL_SEND_EMAIL"] }'
+```
+
+- **One tool per toolkit or server.** If the agent already has a tool for that toolkit or server, the actions are added to it: `created` is `false`, and `added_actions` lists the actions that are new. An action it already had keeps its settings.
+- An action the toolkit or server doesn't have is a `422` that names it.
+- To add or remove actions later, use [Update a tool](#update-a-tool) with `add_actions` or `remove_actions`.
+
+**Accounts.** A Ready Tools or DronaHQ MCP tool calls the service with one of your accounts. Send `account_id` to choose it. Without it, the tool gets one, if it has none yet and one is usable:
+
+- **Ready Tools:** an account for that toolkit this key connected, or else the one changed most recently.
+- **DronaHQ MCP:** the server's default account, or else the one changed most recently.
+
+The account must belong to the same toolkit or server, and be usable: an account still waiting for approval, or a disabled one, is a `422`. One that doesn't exist is a `404`.
+
+When the tool still has no account, it is added anyway, and the response has `needs_account`. Its calls fail until you attach one:
+
+```json
+{
+  "needs_account": {
+    "kind": "ready_tool",
+    "slug": "gmail",
+    "message": "This tool has no connected account, so its calls will fail. Connect one with POST /voice/tools/accounts {\"slug\": \"gmail\"}, then attach it with PATCH on this tool {\"account_id\": ...}."
+  }
+}
+```
+
+For a DronaHQ MCP tool, `needs_account` has `mcp_id` instead of `slug`. For a shared connector, it has `connector_id`.
+
+For a Ready Tools tool, [connect an account](#connect-an-account), then [update the tool](#update-a-tool) with its `account_id`. DronaHQ MCP accounts are connected in the DronaHQ app. Custom MCP servers keep their sign-in on the server, so their tools need no account.
+
+### Connector and automation tools
+
+- **`connector`:** each query of a connector is its own tool. `connector_id` and `action` are an `id` and an `actions[].key` from [Get a catalog item](#get-a-catalog-item) with `connector`.
+  - Your workspace's own connector holds its credentials, so it takes no `account_id`.
+  - A connector DronaHQ shares runs with one of your accounts for it, connected in DronaHQ Studio. With exactly one account, the tool uses it. With several, send `account_id` from the item's `accounts`. Without one, the response has `needs_account`.
+- **`automation`:** `automation_id` must be one of your workspace's published automations that start from a webhook. An automation whose `internal_access` is `false` refuses runs from DronaHQ apps, agents and automations.
+
+### Response — `201 Created`
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "tool": {
+    "id": "0c7d9e2a-4b6f-4a1d-8e3c-5f7a9b1c3d5e",
+    "name": "Gmail",
+    "kind": "ready_tool",
+    "tool_type": "composio",
+    "active": true,
+    "description": "…",
+    "timeout_ms": 10000,
+    "slug": "gmail",
+    "actions": [{ "key": "GMAIL_SEND_EMAIL", "name": "…", "…": "…" }],
+    "account_id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+    "account_variable": null,
+    "is_configured": true
+  },
+  "created": true,
+  "added_actions": ["GMAIL_SEND_EMAIL"],
+  "publish_state": "unpublished_changes"
+}
+```
+
+| Field | Description |
+|---|---|
+| `tool` | The tool, in the [short form](#the-tool-object) |
+| `created` | `true` for a new tool, `false` when actions were added to a tool the agent already had |
+| `added_actions` | The actions that are new. Only on tools with actions, and only when there are some |
+| `needs_account` | Only when the tool has no account to use. See [Accounts](#tools-with-actions) above |
+| `publish_state` | See [Draft and published](#draft-and-published) |
+| `publish` | Only when you sent `"publish": true` |
+
+A new tool, and each new action, starts with the builder's defaults: a built-in line at `requestStart`, and the `keyboard2` sound at volume `0.3`. See [Tool settings](#tool-settings).
+
+### When the agent already has the tool
+
+Adding a tool the agent already has is a `409`, with the existing tool's id:
+
+```json
+{ "detail": { "message": "The agent already has 'Transfer Call'; change it with PATCH.", "tool_id": "7e1a3c5b-9d2f-4b6a-8c0e-1f3a5b7c9d2e" } }
+```
+
+It is the same tool when it is the same voice or inbuilt tool (`key`), the same agent, the same connector query or the same automation. An HTTP or code tool is refused when any tool on the agent has its name, ignoring case. Tools with actions are never refused: their actions are [merged](#tools-with-actions).
+
+If the add would take the agent over your plan's tool limit, the request fails with `403` and `detail.upgrade_required: true`. The limit is checked only when the number of tools grows.
+
+### Retry safely
+
+If an add times out, you can't tell whether the tool was added, and a plain retry can fail with `409` or publish a second version. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one add, and retry with the same key:
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2d8f4b6a-1c3e-4a5f-9b7d-0e2c4a6f8b1d" \
+  -d '{ "kind": "inbuilt_tool", "key": "web_search_tool" }'
+```
+
+- **Same key, same request:** the first `201` comes back and nothing new is added, for 24 hours. The request is the body and the agent. The fixed `value`s of an HTTP tool's parameters aren't compared, because they can be secrets.
+- **Same key, a different request:** `409`. Use a new key for every other request. The keys are shared with the other APIs that take one, such as creating an agent or connecting an account, so a key used there is a `409` here too.
+- **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
+- **The first request failed:** the key is free again, so the retry runs.
+- The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is added: retry, or leave the header out.
+- If the key's Agent Access no longer includes the agent, a retry is a `403` instead of the first response.
+
+---
+
+## Update a tool
+
+`PATCH /voice/agents/{agent_uuid}/tools/{tool_id}`
+
+Changes **only what you send**. A field you leave out stays as it is.
+
+### Body
+
+| Field | Type | For | Description |
+|---|---|---|---|
+| `name` | string | All but voice and inbuilt tools | 1 to 128 characters. An HTTP or code tool's name follows the [name rules](/agents/voice-agent/api/voice-agents#http-tool-fields), and another tool on the agent can't have it, ignoring case |
+| `description` | string | All | Up to 4,000 characters |
+| `active` | boolean | All | `false` keeps the tool but hides it from the agent |
+| `timeout_ms` | integer | All | 1000 to 120000 |
+| `settings` | object | All | See [Tool settings](#tool-settings). On a tool with actions, they apply to **every** action |
+| `actions` | object | Tools with actions | Settings for one action at a time: `{"ACTION_KEY": settings}` |
+| `add_actions` | array of strings | Tools with actions | Action keys to add, up to 100 |
+| `remove_actions` | array of strings | Tools with actions | Action keys to remove, up to 100. Removing the last one is a `422`: [remove the tool](#remove-a-tool) instead |
+| `account_id` | string or integer | Ready Tools, DronaHQ MCP, shared connectors | The account the tool uses. The same checks as on [add](#tools-with-actions) |
+| `transfer_destinations` | array | `transfer_call` | Replaces the whole list. See [Transfer destinations](#transfer-destinations) |
+| `send_text` | object | `send_text` | Replaces all three fields: one you leave out goes back to its default. See [Send Text settings](#send-text-settings) |
+| `http` | object | HTTP tools | The [HTTP tool fields](/agents/voice-agent/api/voice-agents#http-tool-fields) to change, applied as [Update an agent applies them](/agents/voice-agent/api/voice-agents#how-tool-changes-are-applied): `parameters` merge by name, `remove_parameters` deletes some, and `static_body` merges by key |
+| `script` | string | Code tools | Replaces the script |
+| `language` | string | Code tools | `javascript` or `python` |
+| `publish` | boolean | All | `true` publishes the agent after the update |
+| `release_notes` | string | All | Only with `publish: true` |
+| `release_type` | string | All | `major`, `minor` (default) or `patch`. Only with `publish: true` |
+
+- A field the tool doesn't take is a `422` that says why, for example `script: only for code tools`, `name: voice and inbuilt tools keep their names` or `account_id: this connector is the workspace's own: its credentials live in the connector`.
+- Send at least one field to change. A body with only `publish`, `release_notes` or `release_type` is a `422`: to publish without a change, use [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent) with `{"publish": true}`.
+- New actions from `add_actions` get the default settings, unless the same request sends `settings`.
+
+### Examples
+
+Turn a tool off:
+
+```bash
+curl -X PATCH https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools/f4513ecc-50e6-41c5-8961-27e5ece2824c \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{ "active": false }'
+```
+
+Change one parameter's fixed value on an HTTP tool. The rest of the tool stays as it is:
+
+```json
+{ "http": { "parameters": [ { "name": "x-api-key", "value": "<your-new-api-key>" } ] } }
+```
+
+Attach the account a Ready Tools tool uses, and add an action:
+
+```json
+{ "account_id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e", "add_actions": ["GMAIL_FETCH_EMAILS"] }
+```
+
+Change what the agent says for one action only:
+
+```json
+{
+  "actions": {
+    "GMAIL_SEND_EMAIL": {
+      "voice_configuration": { "requestStart": { "messageOption": "custom", "customMessage": "Sending that email now." } }
+    }
+  }
+}
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "tool": { "id": "f4513ecc-50e6-41c5-8961-27e5ece2824c", "name": "lookup_order", "active": false, "…": "…" },
+  "changed": true,
+  "publish_state": "unpublished_changes"
+}
+```
+
+- `changed` is `false` when the tool already was as you sent it. Nothing is saved then, but `"publish": true` still publishes the agent.
+- `added_actions` lists the actions that are new, when `add_actions` added some. `needs_account` and `publish` appear as on [add](#response--201-created).
+
+---
+
+## Remove a tool
+
+`DELETE /voice/agents/{agent_uuid}/tools/{tool_id}`
+
+Removes the tool from the agent's draft, or one action of a tool with actions.
+
+### Query parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `action` | string | Remove only this action. Only for tools with actions: on another tool it is a `422`. An action the tool doesn't have is a `404`. Removing the last action removes the whole tool |
+| `publish` | boolean | `true` publishes the agent after the removal |
+| `release_notes` | string | Only with `publish=true` |
+| `release_type` | string | `major`, `minor` (default) or `patch`. Only with `publish=true` |
+
+```bash
+curl -X DELETE "https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/tools/0c7d9e2a-4b6f-4a1d-8e3c-5f7a9b1c3d5e?action=GMAIL_FETCH_EMAILS" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a",
+  "tool": { "id": "0c7d9e2a-4b6f-4a1d-8e3c-5f7a9b1c3d5e", "name": "Gmail", "actions": [{ "key": "GMAIL_SEND_EMAIL", "…": "…" }], "…": "…" },
+  "removed": { "tool_id": "0c7d9e2a-4b6f-4a1d-8e3c-5f7a9b1c3d5e", "name": "Gmail", "action": "GMAIL_FETCH_EMAILS" },
+  "tool_removed": false,
+  "publish_state": "unpublished_changes"
+}
+```
+
+- `tool_removed` is `true` when the whole tool is gone. `tool`, what is left of it, is there only when it isn't.
+- `removed.action` is there only when you sent `action`.
+- Removing the same tool again is a `404`.
+
+---
+
+## Tool settings
+
+`settings` sets what the agent says and plays while a tool runs. The field names are the ones [List an agent's tools](#list-an-agents-tools) returns, so you can send back what you read. Only the fields you send change.
+
+| Field | Type | Description |
+|---|---|---|
+| `voice_configuration` | object | What the agent says at each point of a tool call. **Replaced whole**: a point you leave out is removed. `null` removes them all |
+| `bgtoolcall_configuration` | object | The sound played while the tool runs. Replaced whole. `null` removes it |
+| `async_execution` | boolean | `true`: the agent keeps talking while the tool runs. Not for voice tools. Turning it on removes `requestResponseDelayed` |
+| `user_confirmation` | boolean | The tool's **User confirmation** setting |
+| `transform` | object | Saved as you send it. `null` removes it |
+
+`voice_configuration` has up to four points: `requestStart`, `requestComplete`, `requestFailed` and `requestResponseDelayed`. Each takes:
+
+| Field | Type | Description |
+|---|---|---|
+| `messageOption` | string | `default` says a built-in line, `custom` says `customMessage`, `none` says nothing. Default `default` |
+| `customMessage` | string | The line, up to 2,000 characters. Required with `custom` |
+| `waitForMessage` | boolean | `requestStart` only: finish the line before the tool starts |
+| `endAfterMessage` | boolean | End the call after saying the line |
+| `timing` | integer | `requestResponseDelayed` only: milliseconds of waiting before the line is said, 100 to 120000. Default `5000` |
+| `conditions` | array | Accepted so you can send back what you read. Calls don't use it |
+
+`bgtoolcall_configuration` takes:
+
+| Field | Type | Description |
+|---|---|---|
+| `sound` | string | `none`, `custom`, `keyboard`, `keyboard2` (default), `hold_music`, `office`, `cafe`, `city`, `forest`, `scribbling`, `mouse_click` or `page_flip` |
+| `customUrl` | string | With `custom`: the audio file's `https://` URL, up to 2,048 characters |
+| `volume` | number | 0 to 1. Default `0.3` |
+
+```json
+{
+  "settings": {
+    "voice_configuration": {
+      "requestStart": { "messageOption": "custom", "customMessage": "One moment while I check that." },
+      "requestFailed": { "messageOption": "custom", "customMessage": "Sorry, I couldn't reach our system." }
+    },
+    "bgtoolcall_configuration": { "sound": "office", "volume": 0.2 }
+  }
+}
+```
+
+An unknown field or a bad value is a `422` that names it, for example `settings.voice_configuration.requestComplete.timing: …`.
+
+---
+
+## List tool kinds
+
+`GET /voice/tools/catalog`
+
+Lists the [tool kinds](#tool-kinds), with what each needs.
+
+```bash
+curl https://<your-dronahq-host>/voice/tools/catalog \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "kinds": [
+    { "kind": "http", "tool_type": "http", "has_actions": false, "needs_account": false, "description": "Call an HTTP endpoint you describe: method, URL, parameters." },
+    { "kind": "ready_tool", "tool_type": "composio", "has_actions": true, "needs_account": true, "description": "Ready Tools: prebuilt integrations (Gmail, Slack, HubSpot, Google Calendar…). Pick a toolkit and the actions the agent may use; each needs a connected account." },
+    { "…": "…" }
+  ]
+}
+```
+
+`needs_account` is `true` for `connector`, though only a connector DronaHQ shares takes an account.
+
+---
+
+## List what you can add
+
+`GET /voice/tools/catalog/{kind}`
+
+Lists what your workspace can add of one kind, a page at a time.
+
+### Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `search` | string | | Only items whose name or description contains this text, ignoring case. Up to 100 characters |
+| `limit` | integer | `50` | Items per page, from 1 to 200 |
+| `cursor` | string | | The `next_cursor` of the page before. Anything else is a `422` |
+
+While `next_cursor` isn't `null`, ask again with `cursor` set to it. `count` is the number on this page, and `total` the number of items that match.
+
+```bash
+curl "https://<your-dronahq-host>/voice/tools/catalog/ready_tool?search=gmail" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "kind": "ready_tool",
+  "count": 1,
+  "total": 1,
+  "items": [
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "description": "…",
+      "categories": ["…"],
+      "actions_count": 40,
+      "auth_schemes": ["OAUTH2"],
+      "no_auth": false,
+      "connected_accounts": 1
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+### Items by kind
+
+| `kind` | Each item has | Notes |
+|---|---|---|
+| `voice_tool`, `inbuilt_tool` | `id` (the `key` to add it with), `name`, `description` | |
+| `ready_tool` | `id` (the `slug`), `name`, `description`, `categories`, `actions_count`, `auth_schemes`, `no_auth`, `connected_accounts`: how many usable accounts you have for it | Toolkits you have an account for come first. `search` also matches the `id` |
+| `dronahq_mcp` | `id` (the `mcp_id`), `name`, `description`, `type`, `icon`, `auth_types`, `has_account`, `tools_count` | |
+| `custom_mcp` | `id` (the `server_id`), `name`, `description`, `transport`, `auth` | |
+| `connector` | `id` (the `connector_id`), `name`, `description`, `logo`, `shared`, `actions_count` | Only connectors with a query you can add. Your own first, then by name |
+| `automation` | `id` (the `automation_id`), `name`, `description` (always empty), `active`, `internal_access` | Only published automations that start from a webhook. By name |
+| `agent` | `id` (the `agent_uuid`), `name`, `description`, `agent_type` | Only deployed agents with an active Agent trigger |
+| `http`, `code` | No items. The response has a `note` and an `example` add body instead | You describe these tools in the add request |
+
+---
+
+## Get a catalog item
+
+`GET /voice/tools/catalog/{kind}/{item_id}`
+
+Returns one item, with what you need to add it, and `example`: an add body for [Add a tool](#add-a-tool). The `example` of a tool with actions names its first two actions; change them to the ones you want.
+
+```bash
+curl https://<your-dronahq-host>/voice/tools/catalog/ready_tool/gmail \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "kind": "ready_tool",
+  "item": {
+    "id": "gmail",
+    "name": "Gmail",
+    "description": "…",
+    "logo": "…",
+    "no_auth": false,
+    "auth_schemes": [
+      { "auth_scheme": "OAUTH2", "managed_by_dronahq": true, "account_fields": [], "app_fields": [ { "…": "…" } ] }
+    ],
+    "actions": [
+      { "key": "GMAIL_SEND_EMAIL", "name": "…", "description": "…", "input_schema": { "…": "…" } }
+    ],
+    "accounts": [
+      { "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e", "kind": "ready_tool", "name": "Support inbox", "slug": "gmail", "status": "active", "usable": true, "…": "…" }
+    ]
+  },
+  "example": { "kind": "ready_tool", "slug": "gmail", "actions": ["GMAIL_SEND_EMAIL", "…"] }
+}
+```
+
+### Item by kind
+
+| `kind` | `item` has |
+|---|---|
+| `voice_tool`, `inbuilt_tool` | `id`, `name`, `description` |
+| `ready_tool` | `id`, `name`, `description`, `logo`, `no_auth`, `auth_schemes`, `actions` (`key`, `name`, `description`, `input_schema`), and `accounts`: all of your accounts for the toolkit, as in [the account object](#the-account-object) |
+| `dronahq_mcp` | The list fields, plus `actions` (`key`, `name`, `description`, `tags`, `input_schema`), `accounts` and `connect`, which says where to connect an account. `item_id` is the server's number |
+| `custom_mcp` | `id`, `name`, `description`, and `actions`, read from the server when you ask. If the server doesn't answer, or refuses, it is a `502` |
+| `connector` | `id`, `name`, `description`, `logo`, `shared`, and `actions`: each query, with `key` (the `action` to add), `name`, `description` and `method`. A connector DronaHQ shares also has `accounts` (`id`, `name`) and `connect` |
+| `automation` | `id`, `name`, `description`, `active`, `internal_access`, `input_schema` |
+| `agent` | `id`, `name`, `description`, `input_schema` |
+| `http`, `code` | Nothing: a `404`. Use the `example` from [List what you can add](#list-what-you-can-add) |
+
+A Ready Tools auth scheme says how an account for the toolkit signs in:
+
+| Field | Description |
+|---|---|
+| `auth_scheme` | Its name, such as `OAUTH2` or `API_KEY`. Send it as `auth_scheme` when you [connect an account](#connect-an-account) |
+| `managed_by_dronahq` | `true`: DronaHQ's own app is used, so you don't send `auth_config` |
+| `account_fields` | What `credentials` takes, such as an API key |
+| `app_fields` | What `auth_config` takes, to use your own app, such as a client id and secret |
+
+Each field is `{"name", "label", "type", "description", "required"}`, plus `default` when it has one.
+
+An item that doesn't exist is a `404`, for example `Ready Tools toolkit 'x' not found.` or `No callable agent with that uuid.`
+
+---
+
+## Accounts
+
+A Ready Tools or DronaHQ MCP tool calls the service with an account of yours. This API connects, reconnects and disconnects **Ready Tools** accounts. **DronaHQ MCP** accounts are connected and removed in the DronaHQ app; here you can list and read them. Accounts for a connector DronaHQ shares are connected in DronaHQ Studio, and listed by [Get a catalog item](#get-a-catalog-item).
+
+### The account object
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string or integer | A Ready Tools account's id is a UUID. A DronaHQ MCP account's id is a number |
+| `kind` | string | `ready_tool` or `dronahq_mcp` |
+| `name` | string | Its name |
+| `slug` | string | Ready Tools: the toolkit |
+| `auth_scheme` | string | Ready Tools: how it signs in, such as `OAUTH2` |
+| `mcp_id` | integer | DronaHQ MCP: the server |
+| `auth_type` | string | DronaHQ MCP: how it signs in |
+| `is_default` | boolean | DronaHQ MCP: the server's default account |
+| `status` | string | See below |
+| `usable` | boolean | `true` when tools can use it |
+| `created_by` | string | Who connected it. For an account connected with a key: `api-key:` and the key's name |
+| `created_on` | string | When it was connected |
+
+A Ready Tools account's `status`:
+
+| `status` | Means |
+|---|---|
+| `initiated` | Waiting for its owner to approve access on the `connect_url` page |
+| `initializing` | Being set up |
+| `active` | Connected. `usable` is `true` |
+| `inactive` | Not connected |
+| `disconnected` | It was connected, but the service no longer accepts it. [Reconnect it](#reconnect-an-account) |
+| `failed` | Only from [Get an account](#get-an-account): the connection failed and the account was removed |
+
+A DronaHQ MCP account is `active` or `inactive`.
+
+## List accounts
+
+`GET /voice/tools/accounts`
+
+Lists your workspace's accounts: Ready Tools accounts first, most recently changed first, then DronaHQ MCP accounts. There is no paging.
+
+### Query parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `kind` | string | `ready_tool` or `dronahq_mcp`: only accounts of this kind |
+| `slug` | string | Only the Ready Tools accounts of this toolkit. Leaves out DronaHQ MCP accounts |
+| `mcp_id` | integer | Only the DronaHQ MCP accounts of this server. Leaves out Ready Tools accounts |
+
+```bash
+curl "https://<your-dronahq-host>/voice/tools/accounts?slug=gmail" \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "count": 1,
+  "accounts": [
+    {
+      "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+      "kind": "ready_tool",
+      "name": "Support inbox",
+      "slug": "gmail",
+      "auth_scheme": "OAUTH2",
+      "status": "active",
+      "usable": true,
+      "created_by": "api-key:Support integration",
+      "created_on": "2026-12-01T10:02:11.120394"
+    }
+  ]
+}
+```
+
+## Connect an account
+
+`POST /voice/tools/accounts`
+
+Connects a Ready Tools account. How it finishes depends on the toolkit's auth scheme:
+
+- **OAuth**, such as Gmail: the account starts as `initiated`, and the response has a `connect_url`. The account's owner opens it and approves access. See [Approve access on the connect page](#approve-access-on-the-connect-page).
+- **A key**, such as an API key: send it in `credentials`. The account is `active` at once.
+
+Read the toolkit's `auth_schemes` with [Get a catalog item](#get-a-catalog-item) first, to see what each one needs.
+
+### Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `slug` | string | Yes | The toolkit, such as `gmail` |
+| `name` | string | No | The account's name, up to 200 characters. Default: the toolkit's name followed by "account", such as `Gmail account` |
+| `auth_scheme` | string | No | One of the toolkit's `auth_schemes`. Default: the first one DronaHQ manages, or else the first |
+| `credentials` | object | Depends | The scheme's `account_fields`: text, number or boolean values. Each required field must be sent |
+| `auth_config` | object | Depends | The scheme's `app_fields`, to use your own app. Required when the scheme isn't managed by DronaHQ and has required `app_fields`. Leave it out to use DronaHQ's app |
+| `kind` | string | No | `ready_tool`, the default. `dronahq_mcp` is a `422`: connect those in the DronaHQ app |
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/tools/accounts \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 9e1b3d5f-7a2c-4e6b-8d0f-2a4c6e8b0d3f" \
+  -d '{ "slug": "gmail", "name": "Support inbox" }'
+```
+
+### Response — `201 Created`
+
+```json
+{
+  "status": "success",
+  "account": {
+    "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+    "kind": "ready_tool",
+    "name": "Support inbox",
+    "slug": "gmail",
+    "auth_scheme": "OAUTH2",
+    "status": "initiated",
+    "usable": false,
+    "created_by": "api-key:Support integration",
+    "created_on": "2026-12-01T10:02:11.120394"
+  },
+  "connect_url": "https://<your-dronahq-app>/tools/connect/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+  "next": "Ask the user to open connect_url. They sign in to DronaHQ, approve access and see a Connected page; then call GET /voice/tools/accounts/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e until status is 'active'."
+}
+```
+
+`connect_url` and `next` are there only for an OAuth account.
+
+### Approve access on the connect page
+
+1. Send the account's owner to `connect_url`. They sign in to DronaHQ, in the workspace your key belongs to. Signed in to another workspace, the page reads **This link isn't available here**.
+2. They click **Connect Gmail** (the toolkit's name), choose the account at Gmail and approve access.
+3. They see **Gmail is connected**, or **Gmail wasn't connected** if access wasn't approved or the link expired.
+4. Meanwhile, call [Get an account](#get-an-account) until `status` is `active`.
+
+**Cancel** on the page removes the account, so later calls for it are `404`.
+
+### When the connect is refused
+
+All are `422` unless noted, and nothing is connected:
+
+| `detail.message` | Fix |
+|---|---|
+| `slug is required: …` | Send `slug` |
+| `… needs no account; add it to an agent directly.` | Add the tool without an account |
+| `… has no auth_scheme '…'` | Use one of `detail.auth_schemes` |
+| `… needs your own app: send auth_config with its app_fields` | Send `auth_config` with the fields in `detail.app_fields` |
+| `credentials is missing […]` | Send the fields in `detail.account_fields` |
+| `DronaHQ MCP accounts are connected in the DronaHQ app …` | Connect it in the app at `detail.app_url`, then attach it with `account_id` |
+| `Ready Tools toolkit '…' not found.` (`404`) | Check `slug` with [List what you can add](#list-what-you-can-add) |
+| `Ready Tools could not start the connection: …` | The service refused what you sent: read the message |
+
+### Retry a connect safely
+
+Each connect makes a new account, so a plain retry after a timeout can make two. Send an **`Idempotency-Key`**, as on [Add a tool](#retry-safely): the same rules apply.
+
+The `credentials` and `auth_config` values aren't compared, because they are secrets: only their field names are. So a retry with the same key and other values gets the first response back. Use a new key when you change them.
+
+## Get an account
+
+`GET /voice/tools/accounts/{account_id}`
+
+Returns one account. For a Ready Tools account it reads the live status from the service each time, so call it to see when an `initiated` account becomes `active`.
+
+| Query parameter | Type | Description |
+|---|---|---|
+| `kind` | string | `ready_tool` or `dronahq_mcp`. Left out, it is told from the id: an id of only digits is a DronaHQ MCP account |
+
+```bash
+curl https://<your-dronahq-host>/voice/tools/accounts/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "account": { "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e", "kind": "ready_tool", "status": "active", "usable": true, "…": "…" }
+}
+```
+
+### When the connection failed
+
+If an account waiting for approval failed, expired or was removed at the service, it is deleted. This call returns it one last time, with `"status": "failed"`, `"deleted": true` and a `message`:
+
+```json
+{
+  "status": "success",
+  "account": {
+    "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+    "kind": "ready_tool",
+    "status": "failed",
+    "usable": false,
+    "deleted": true,
+    "message": "Ready Tools reports the connection expired; connect again.",
+    "…": "…"
+  }
+}
+```
+
+Later calls for it are `404`: `Account not found.` [Connect an account](#connect-an-account) again.
+
+## Reconnect an account
+
+`POST /voice/tools/accounts/{account_id}/reconnect`
+
+Asks the owner to approve access again, for example when an OAuth account is `disconnected`. The account keeps its id, so the tools that use it need no change. There is no body.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/tools/accounts/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e/reconnect \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "account": { "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e", "kind": "ready_tool", "status": "initiated", "…": "…" },
+  "connect_url": "https://<your-dronahq-app>/tools/connect/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e",
+  "next": "Ask the user to open connect_url. …"
+}
+```
+
+Then follow [Approve access on the connect page](#approve-access-on-the-connect-page).
+
+- An account that doesn't sign in with OAuth is a `422`: `Only OAuth accounts can be reconnected; delete this one and connect it again with new credentials.`
+- A DronaHQ MCP account is a `422`: reconnect it in the DronaHQ app.
+
+## Disconnect an account
+
+`DELETE /voice/tools/accounts/{account_id}`
+
+Removes a Ready Tools account, from DronaHQ and from the service. The tools that use it stay on their agents, but their calls fail until you attach another account with [Update a tool](#update-a-tool) and `account_id`.
+
+```bash
+curl -X DELETE https://<your-dronahq-host>/voice/tools/accounts/6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "deleted": { "id": "6a0f3c2e-8b1d-4f7a-9c5e-2d4b6f8a0c1e", "kind": "ready_tool", "name": "Support inbox", "…": "…" },
+  "affected_agents": [
+    { "agent_uuid": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a", "name": "Order Helper", "tools": ["Gmail"] }
+  ]
+}
+```
+
+- `affected_agents` lists the voice agents whose **draft** has a tool on this account, with those tools' names.
+- A DronaHQ MCP account is a `422`: remove it in the DronaHQ app.
+- Deleting the same account again is a `404`.
+
+---
+
+## Add a Ready Tool, start to finish
+
+1. **Find the toolkit:** `GET /voice/tools/catalog/ready_tool?search=gmail`. Note its `id`.
+2. **Read its actions and auth schemes:** `GET /voice/tools/catalog/ready_tool/gmail`. Pick the action keys. If `accounts` already has a `usable` account, go to step 4.
+3. **Connect an account:** `POST /voice/tools/accounts` with `{"slug": "gmail", "name": "Support inbox"}`. Send the owner to `connect_url`, then call `GET /voice/tools/accounts/{account_id}` until `status` is `active`.
+4. **Add the tool:** `POST /voice/agents/{agent_uuid}/tools` with `{"kind": "ready_tool", "slug": "gmail", "actions": ["GMAIL_SEND_EMAIL"], "account_id": "…"}`. Check that `tool.is_configured` is `true`.
+5. **Publish** when you are ready: [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent) with `{"publish": true}`.
+
+You can also add the tool first. The response then has `needs_account`: connect the account, then send `{"account_id": "…"}` with [Update a tool](#update-a-tool).
+
+---
+
+## Errors
+
+### Error shapes
+
+Every error has a `detail` field, but its shape depends on the error:
+
+| `detail` is | When |
+|---|---|
+| A string, for example `"Voice agent not found."` | `401` and `403` from the key, its scopes or its Agent Access, `404` for an agent, and `400`, `409` and `503` from the `Idempotency-Key` |
+| An object with a `message` | Everything else on this page. Some add a field: `tool_id` (a tool the agent already has), `upgrade_required` (the plan's tool limit), `action`, `tool`, `auth_schemes`, `app_fields`, `account_fields` or `app_url` |
+| An array of errors | A body or query parameter that fails validation (`422`): an unknown field, a wrong type, or a value out of range, such as `limit` |
+
+```json
+{ "detail": { "message": "script: only for code tools" } }
+```
+
+```json
+{ "detail": [ { "type": "extra_forbidden", "loc": ["body", "slugs"], "msg": "Extra inputs are not permitted", "input": "…" } ] }
+```
+
+### Status codes
+
+| HTTP status | Cause | Fix |
+|---|---|---|
+| `400` | Add a tool or connect an account: the `Idempotency-Key` is empty or over 255 characters | Fix the key |
+| `401` | The key is missing, unknown, disabled or expired | Check the key under **Developer → API Keys**: it must be enabled and not expired |
+| `403` | The key lacks the scope: **Voice agents** for an agent's tools, **Tools** for the catalog and accounts. Or the agent isn't on its **Agent Access** list | Fix the key's scopes or Agent Access |
+| `403` | The add would exceed your plan's tool limit (`detail.upgrade_required: true`) | Remove tools, or upgrade |
+| `404` | No voice agent with this id in the key's workspace | Check the id with [List agents](/agents/voice-agent/api/voice-agents#list-agents) |
+| `404` | A tool the agent doesn't have, an action its tool doesn't have, a catalog item, toolkit, server or account that doesn't exist | Check the id: `detail.message` names it |
+| `409` | Add a tool: the agent already has it (`detail.tool_id`) | Change it with [Update a tool](#update-a-tool) |
+| `409` | The `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds. See [Retry safely](#retry-safely) |
+| `422` | The body or a parameter is invalid: a field the kind or tool doesn't take, a missing field, a bad name, setting or account, `release_notes` or `release_type` without `publish`, an update with nothing to change, or a `cursor` that isn't a `next_cursor` | Read `detail` |
+| `500` | `Could not save the agent's tools.` Nothing was saved | Retry; contact support if it persists |
+| `502` | Ready Tools, or a custom MCP server, didn't answer or failed | Retry |
+| `503` | `Ready Tools are not configured on this server.` Or the `Idempotency-Key` couldn't be checked, and nothing was added or connected | Retry. With an `Idempotency-Key`, you can also leave the header out |
+
+## What's Next
+
+- [Voice Agents API](/agents/voice-agent/api/voice-agents): publish the agent, and edit HTTP tools with the rest of it
+- [Tools Overview](/agents/getting-started/tools-overview): the tool kinds as the builder shows them
+- [API Keys](/agents/developer/api-keys): scopes, Agent Access, and checking a key
+- [Request Logs](/agents/developer/request-logs): see what your integration sent

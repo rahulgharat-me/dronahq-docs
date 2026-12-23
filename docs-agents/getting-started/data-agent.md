@@ -18,6 +18,8 @@ Data Agent allows you to build autonomous, data-aware agents capable of answerin
   <figcaption align ="center" ><i>Data Agent Overview</i></figcaption>
 </figure>
 
+To create a data agent, click **Add Data Agent** on the **Data Agents** page. See [Data Agents List](/agents/workspace/agent-lists#data-agents-list).
+
 ## 1. Database Configuration
 
 Before the Data Agent can answer questions, you must connect it to a data source and specify which schemas are accessible.
@@ -152,6 +154,10 @@ To add a new entry under the **Proven Queries** section, click the **+ Add more*
 ### Refresh Configuration
 
 Use **Refresh users** to pull the latest user/group list from your DronaHQ account directory, and click **Save** to apply changes.
+
+### Chat Window
+
+By default, the data agent's chat shows the SQL query it ran in its replies, and can render results as charts and tables. Turn these off or on with **Show SQL query** and **Enable rich UI responses** in [Chat Interface](/agents/getting-started/chat-interface#customization-properties).
 
 ## Frequently Asked Questions (FAQs)
 

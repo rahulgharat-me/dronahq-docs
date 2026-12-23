@@ -66,6 +66,10 @@ An agent is returned as stored, including the secrets you put in it, such as a f
 | `GET` | `/voice/agents/{agent_uuid}/versions/{version_uuid}` | [Get a version](#get-a-version) |
 | `POST` | `/voice/agents/{agent_uuid}/versions/{version_uuid}/rollback` | [Roll back to a version](#roll-back-to-a-version) |
 | `DELETE` | `/voice/agents/{agent_uuid}/versions/{version_uuid}` | [Delete a version](#delete-a-version) |
+| `GET`, `POST` | `/voice/folders` | [List or create folders](/agents/voice-agent/api/folders), which group agents on the Voice Agents page |
+| `GET`, `PATCH`, `DELETE` | `/voice/folders/{folder_uuid}` | [Get, rename or delete a folder](/agents/voice-agent/api/folders#get-a-folder). Deleting one keeps its agents |
+| `PUT`, `DELETE` | `/voice/folders/{folder_uuid}/agents/{agent_uuid}` | [Move an agent into a folder, or out of it](/agents/voice-agent/api/folders#move-an-agent-into-a-folder) |
+| `POST` | `/voice/agents/{agent_uuid}/web_call_links` | [Make a web-call link](/agents/voice-agent/api/web-call-links): one call in a browser. Needs the **Calls** scope |
 | `GET` | `/voice/llm_models` | [List LLM models](#list-llm-models) for `config.llm` |
 | `GET` | `/voice/voices` | [List voices](#list-voices) for `config.voice_config.voiceId` |
 
@@ -79,6 +83,7 @@ Like the builder, create and update change the agent's **draft**, and [Get an ag
 |---|---|
 | The builder's playground and test calls | The draft, so changes show at once |
 | A [test call](/agents/voice-agent/api/dispatch#place-a-test-call) through the API | The draft |
+| A [web-call link](/agents/voice-agent/api/web-call-links) | The version the link was made for: published, or the draft |
 | Inbound numbers, [dispatch](/agents/voice-agent/api/dispatch), campaigns and shared web widgets | The **published** version |
 
 So while the draft has changes that aren't published yet, what Get an agent returns is not what inbound calls, dispatch and campaigns run. Publish to make them the same.
@@ -111,7 +116,7 @@ The version history shows a note for each version. Say what changed:
 
 `GET /voice/agents`
 
-Returns the voice agents the key can see, most recently changed first, a page at a time. Each item's fields mean the same as in [Get an agent](#get-an-agent).
+Returns the voice agents the key can see, most recently changed first, a page at a time. Each item's fields mean the same as in [Get an agent](#get-an-agent), plus `folder`: the [folder](/agents/voice-agent/api/folders) the agent is in, as `{"folder_uuid", "name"}`, or `null` at the top level.
 
 ### Query parameters
 
@@ -119,6 +124,7 @@ Returns the voice agents the key can see, most recently changed first, a page at
 |---|---|---|---|
 | `limit` | integer | `100` | Agents per page, from 1 to 500 |
 | `offset` | integer | `0` | Agents to skip |
+| `folder_uuid` | string | | Only the agents in this folder, from [List folders](/agents/voice-agent/api/folders#list-folders). An unknown folder is a `404` |
 
 While `has_more` is `true`, ask again with `offset` raised by `limit`. Go by `has_more`, not by how many came back: `count` is the number on this page.
 
@@ -143,7 +149,8 @@ curl "https://<your-dronahq-host>/voice/agents?limit=100&offset=0" \
       "last_published_version": "0.1.0",
       "last_published_at": "2026-11-10T09:12:45.318204+00:00",
       "created_at": "2026-11-10T09:12:44.120394+00:00",
-      "updated_at": "2026-11-10T09:12:44.120394+00:00"
+      "updated_at": "2026-11-10T09:12:44.120394+00:00",
+      "folder": { "folder_uuid": "9a4c6e8b-2d1f-4b3a-8c5e-7f9a1b3c5d7e", "name": "Support" }
     }
   ]
 }
@@ -339,7 +346,7 @@ curl -X POST https://<your-dronahq-host>/voice/agents \
 ```
 
 - **Same key, same request:** the first `201` comes back exactly and nothing new is made, for 24 hours.
-- **Same key, different body or `?response=`:** `409`. Use a new key for every other request. The campaign, voice agent, phone number, knowledge base and structured output APIs share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
+- **Same key, different body or `?response=`:** `409`. Use a new key for every other request. The campaign, voice agent, folder, phone number, SIP trunk, knowledge base and structured output APIs, and adding a tool to an agent or connecting a tool account, share one set of keys in your workspace, so a key used on another of their routes is a `409` too.
 - **The first request is still running:** `409` with `Retry-After`. Retry in a few seconds.
 - **The first request failed:** the key is free again, so the retry runs.
 - The key is up to 255 characters; an empty or longer one is a `400`. If keys can't be checked, the request is refused with `503` and nothing is made: retry, or leave the header out.
@@ -360,7 +367,8 @@ The whole agent runs to several kilobytes. Add `?response=summary` to a create o
     "last_published_version": "0.1.0",
     "last_published_at": "2026-11-19T10:02:12.318204+00:00",
     "created_at": "2026-11-19T10:02:11.120394+00:00",
-    "updated_at": "2026-11-19T10:02:11.120394+00:00"
+    "updated_at": "2026-11-19T10:02:11.120394+00:00",
+    "folder": null
   },
   "tools": { "added": ["get_order_status"], "updated": [], "removed": [] },
   "variables": { "added": [], "updated": [], "removed": [] },
@@ -985,7 +993,7 @@ The URL, the headers, the pre-call query parameters and the post-call request bo
 
 `POST /voice/agents/{agent_uuid}/webhooks/{hook}/test`
 
-Sends one sample request to the draft's `pre_call` or `post_call` webhook (`hook`), without placing a call. It sends what a call would: the same shape with sample call details, and the webhook's method, headers, auth and variables. It waits as long as a call would: the pre-call timeout, or 5 seconds for the post-call webhook. A URL on a private network is refused, and a redirect isn't followed. The key needs the **Voice agents** scope.
+Sends one sample request to the draft's `pre_call` or `post_call` webhook (`hook`), without placing a call. It sends what a call would: the same shape with sample call details, and the webhook's method, headers, auth and variables. It waits as long as a call would: the webhook's `timeout_ms`, at most 10 seconds for the pre-call webhook and at most 5 seconds for the post-call webhook. A URL on a private network is refused, and a redirect isn't followed. The key needs the **Voice agents** scope with write access (`agents:write`).
 
 ```bash
 curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a/webhooks/post_call/test \
@@ -1090,7 +1098,7 @@ curl "https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4
 
 `GET /voice/agents/{agent_uuid}/versions/{version_uuid}`
 
-One version as it was saved, in the shape [Get an agent](#get-an-agent) returns: `name`, `description`, `instructions`, `tools`, `variables` and `config`, after the fields the list shows. As on the agent, variable values are masked and webhook secrets read `<redacted>`. `variables` is `null` for a version saved before variables were part of versions.
+One version as it was saved. It has the fields the list shows (`version_uuid`, `version`, `release_type`, `release_notes`, `created_by`, `created_at`, `live`), then `name`, `description`, `instructions`, `tools`, `variables` and `config`, which read as they do on [Get an agent](#get-an-agent). It doesn't have the agent's other fields: there is no `agent_uuid`, `published`, `last_published_*`, `updated_by` or `updated_at`, and `created_by` and `created_at` are the version's. As on the agent, variable values are masked and webhook secrets read `<redacted>`. `variables` is `null` for a version saved before variables were part of versions.
 
 Add `query` to return one part of it, as [on the agent](#get-one-part-with-query):
 
@@ -1143,7 +1151,8 @@ curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f
     "last_published_version": "0.3.0",
     "last_published_at": "2026-11-14T11:05:27.402981+00:00",
     "created_at": "2026-11-10T09:12:44.120394+00:00",
-    "updated_at": "2026-11-14T11:05:27.402981+00:00"
+    "updated_at": "2026-11-14T11:05:27.402981+00:00",
+    "folder": null
   },
   "rolled_back_to": { "version_uuid": "a6f0d2c4-1b3e-4d5f-8a7b-9c0e1f2a3b4c", "version": "0.1.0" },
   "phone_numbers_linked": [],
@@ -1305,6 +1314,7 @@ Body validation errors are `422`, never `400`.
 | `403` | The key lacks the **Voice agents** scope, or the agent isn't on its **Agent Access** list | Fix the key's scopes or Agent Access |
 | `403` | The change, or a rollback, would exceed your plan's tool limit (`detail.upgrade_required: true`) | Remove tools, or upgrade |
 | `404` | No voice agent with this id in the key's workspace, or a `query` path that matched nothing | Check the id with [List agents](#list-agents). An agent in another workspace is a `404` too |
+| `404` | On the agent list: `Folder not found.`, for a `folder_uuid` that isn't one of your workspace's folders | Check the id with [List folders](/agents/voice-agent/api/folders#list-folders) |
 | `404` | A version that doesn't exist, belongs to another agent, or was deleted | Check the id with [List versions](#list-versions) |
 | `409` | Delete: a call or a campaign is in progress on the agent | See [When the delete is refused](#when-the-delete-is-refused) |
 | `409` | Delete a version: it is the live one | Publish another version first |

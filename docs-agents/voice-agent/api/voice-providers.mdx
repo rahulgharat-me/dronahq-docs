@@ -5,7 +5,7 @@ title: "Voice Providers"
 
 # Voice Providers API
 
-The Voice Providers API lists the **text-to-speech and speech-to-text providers** your voice agents can use, with their models, and manages **your workspace's own key** for each one. It does what the **Voice Models** screen does: a key you save here appears there, and the other way round.
+The Voice Providers API lists the **text-to-speech and speech-to-text providers** your voice agents can use, with their models, and manages **your workspace's own key** for each one. It does what the [Voice Models](/agents/voice-agent/voice-models) screen does: a key you save here appears there, and the other way round.
 
 ## When to Use This
 
@@ -198,7 +198,7 @@ Abridged: one model of each kind, and one of each model's settings.
 
 `PUT /voice/providers/{provider}/credentials`
 
-Saves your own key for the provider, or changes it. Every agent in the workspace then uses it. Saving also switches the key on.
+Saves your own key for the provider, or changes it. Every agent in the workspace then uses it. A save that sends at least one value also switches the key on. A request that sends no fields, or only `<redacted>` ones, saves nothing and leaves the key switched on or off as it was.
 
 ### Body
 
@@ -272,7 +272,7 @@ curl -X PATCH https://<your-dronahq-host>/voice/providers/elevenlabs/credentials
 
 `DELETE /voice/providers/{provider}/credentials`
 
-Removes your saved key (Production), as **Reset configuration** does. Calls then use the platform's key if there is one, or fail. For **ElevenLabs** and **Cartesia**, this also removes the voices you added or cloned with that key.
+Removes your saved key (Production), as **Reset** does. Calls then use the platform's key if there is one, or fail. For **ElevenLabs** and **Cartesia**, this also removes the voices you added or cloned with that key.
 
 A key limited to some agents can't delete a provider's key, or switch it off, while a voice agent outside its list uses that provider, in its draft or its published version: it's a `403` that says how many do.
 

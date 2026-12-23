@@ -1,0 +1,133 @@
+---
+sidebar_position: 1.5
+title: "Web Call Links"
+---
+
+# Web Call Links
+
+A web-call link lets someone talk to a voice agent **in their browser**: no phone number, no sign-in and no app. You make the link with your API key and send it to one person. They open it, select **Start**, allow the microphone and talk to the agent. A link is good for **one call**, started within **15 minutes**.
+
+:::warning The link is the only credential
+Anyone who has the link can talk to the agent and use your workspace's credits, until the link is used or 15 minutes pass. It can't be revoked early. Send it only to the person who should make the call, and keep it out of logs and public pages.
+:::
+
+## When to Use This
+
+- Let a customer, a reviewer or a teammate try an agent without dialing a number.
+- Hear an agent's unpublished draft in a browser before you publish it.
+- Start the call with values for the agent's `{{variable.NAME}}` placeholders, such as the caller's name.
+
+## Prerequisites
+
+- A voice agent. The link runs its **published** version, or its draft with `"version": "draft"`.
+- An [API Key](/agents/developer/api-keys) with the **Calls** scope, or the older **Voice Agent** scope. The **Voice agents** scope isn't enough. If the key uses a specific **Agent Access** list, the agent must be on it.
+- Credits in the workspace. Making a link is free; the call uses credits like any web call.
+
+## Authentication
+
+Every request must include your key, in the **`api-key`** header or as a Bearer token. See [API Keys](/agents/developer/api-keys) for how to create one. The examples on this page use `api-key`.
+
+```
+api-key: sk_<your-secret>
+```
+
+or
+
+```
+Authorization: Bearer sk_<your-secret>
+```
+
+Every request made with one of your keys is recorded in [Request Logs](/agents/developer/request-logs), including the failures.
+
+:::note Base path
+This endpoint is served at the **root** of your DronaHQ host: `https://<your-dronahq-host>/voice/agents/...`. There is no `/api/v1` prefix.
+:::
+
+## Make a link
+
+`POST /voice/agents/{agent_uuid}/web_call_links`
+
+`agent_uuid` is the id other APIs call `agent_id`, for example [dispatch](/agents/voice-agent/api/dispatch).
+
+### Body
+
+The body is optional. Without one, the link runs the published version with the agent's own variable values.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `version` | string | No | `published` (the default) or `draft`. `published` needs a published version, or the request is a `409`. `draft` runs the draft as it is when the call **starts**, as the builder's playground does, so changes saved after you make the link are included |
+| `dynamic_variables` | object | No | Values for the agent's `{{variable.NAME}}` placeholders on this call, as [dispatch](/agents/voice-agent/api/dispatch#dynamic_variables) takes them. Each value is a string, number, boolean or `null`; up to 100 of them. Names the version doesn't define are dropped and listed in `ignored_variables` |
+
+Any other field is a `422`.
+
+### Example request
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/agents/<voice-agent-uuid>/web_call_links \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -d '{ "version": "draft", "dynamic_variables": { "customer_name": "Rahul" } }'
+```
+
+### Response — `201 Created`
+
+| Field | Type | Description |
+|---|---|---|
+| `url` | string | The link to send. It opens a page on your DronaHQ app's host. Use it exactly as returned |
+| `token` | string | The last part of `url`. Anyone who has it can use the link, so treat it like the link itself |
+| `expires_at` | string | When the link stops working, in UTC: 15 minutes after it was made |
+| `agent_uuid` | string | The agent the call will reach |
+| `version` | string | `published` or `draft`: the version the call will run |
+| `ignored_variables` | array of strings | `dynamic_variables` names that were dropped. Empty when every name was known |
+
+```json
+{
+  "url": "https://<your-dronahq-app-host>/voice/link/Jq3vT8xKp2LmN7wR4sB9dF6hC1zY5aE0gU_iO-tWkPe",
+  "token": "Jq3vT8xKp2LmN7wR4sB9dF6hC1zY5aE0gU_iO-tWkPe",
+  "expires_at": "2026-12-17T10:15:00+00:00",
+  "agent_uuid": "3f9fdf96-d4bf-48cd-b951-bbe68aa49a4f",
+  "version": "draft",
+  "ignored_variables": []
+}
+```
+
+- Each request makes a new link. There is no `Idempotency-Key`: if a request times out, make another one. A link nobody uses expires on its own.
+- A link can't be read back or listed later. Keep `url` if you need it.
+
+## What the person sees
+
+1. Opening the link shows the agent's name, with a **Draft** tag on a draft link, and a button to start the call. Opening it, refreshing it or a chat app's link preview doesn't use the link.
+2. Starting the call uses the link. The browser asks for the microphone.
+3. After the call, the page says the link can't be used again. Opened again, or after 15 minutes, it says: *This link has expired or was already used.*
+
+When the call can't start, the page says why:
+
+| When | The link |
+|---|---|
+| Every web-call line of the workspace is in use: the **Web Widget** share under [Concurrency Management](/agents/voice-agent/concurrency#split-capacity-between-channels) | Still usable. Try again in a few seconds |
+| The workspace has no credits left | Still usable, within its 15 minutes |
+| The link runs `published`, and the agent has no published version any more | Still usable if the agent is published again within the 15 minutes |
+| The call was already started from another tab | Used: only one call starts |
+
+The call is kept like any other web call: it shows in the agent's call logs and in the [Call Data API](/agents/voice-agent/api/calls).
+
+## Errors
+
+Every error body is `{"detail": ...}`. `detail` is a string, except when the body doesn't match its fields (an unknown field, a wrong `version`, a variable value that is an object or a list): that `422` has an array with one entry per problem, each naming the field (`loc`) and the reason (`msg`). More than 100 `dynamic_variables` is a `422` with a string.
+
+| HTTP status | Cause | Fix |
+|---|---|---|
+| `401` / `403` | Auth failure on the API key | A missing or unknown key is a `401`. Otherwise see the error-code chip in [Request Logs](/agents/developer/request-logs): `scope_denied` when the key has no **Calls** scope, `agent_denied` when the agent isn't on the key's **Agent Access** list or isn't in your workspace |
+| `402` | The workspace's credits are used up | Add credits, then make the link again |
+| `403` | The workspace can't use credits, for example because it has no plan. `detail` says why | Check the workspace's plan |
+| `403` | The id is a chat agent or Data Agent in your workspace, not a voice agent. It is a `scope_denied`, unless the key also has the **Agent** or **Data Agent** scope; then it is the `404` below | Use a voice agent's id |
+| `404` | `Voice agent not found.` The id is a chat agent or Data Agent, and the key has that agent type's scope | Use a voice agent's id |
+| `409` | `The agent isn't published.` | Publish the agent, or send `"version": "draft"` |
+| `422` | An unknown field, a `version` other than `published` or `draft`, a variable value that is an object or a list, or more than 100 `dynamic_variables` | Fix the field named in `detail` |
+| `503` | The link couldn't be saved (`Web-call links are unavailable right now.`), or the credit balance couldn't be checked (`An unexpected error has occurred.`). No link was made | Retry in a moment |
+
+## What's Next
+
+- [Outbound Call Dispatch](/agents/voice-agent/api/dispatch): call phone numbers with the agent, or place a [test call](/agents/voice-agent/api/dispatch#place-a-test-call) of its draft to your phone
+- [Call Data API](/agents/voice-agent/api/calls): read the call afterwards
+- [Voice MCP](/agents/voice-agent/voice-mcp/overview): `create_web_call_link` makes these links from Claude, and `talk_to_agent` holds the call in Claude's own card

@@ -37,6 +37,10 @@ Every model on the platform is described using the following parameters. Use the
 
 ## Providers
 
+:::info
+ Voices that aren't in the list can be added by entering the voice ID directly into the Voice panel search bar. This works for **Cartesia**, **ElevenLabs**, **Fish Audio**, **Murf AI**, **60db**, **Soniox**, and **Vartaloop**, and only when the provider is configured with your own API key. See [Add a Voice by ID](/agents/voice-agent/voice/voice-library#add-a-voice-by-id).
+:::
+
 ### Cartesia
 
 | Model Name | Model ID |
@@ -48,10 +52,6 @@ Every model on the platform is described using the following parameters. Use the
 | Sonic 3 | `sonic-3` |
 | Sonic 3 (2025-10-27) | `sonic-3-2025-10-27` |
 | Sonic 3 (2026-01-12) | `sonic-3-2026-01-12` |
-
-:::info
- Extra Cartesia voices library voice can be added by entering the voice ID directly into the Voice panel search bar. This feature is available only when Cartesia is configured with your own API key.
- :::
 
 :::note
  Sonic 3 is Cartesia's latest generation TTS model. Routes to the latest stable snapshot. Supports SSML voice controls (speed, volume, emotion), laughter tags, 42 languages, and voice cloning.
@@ -78,10 +78,6 @@ Deepgram has different voices for each model. Deepgram voice IDs embed the model
 | Eleven Flash v2 | `eleven_flash_v2` |
 | Eleven Flash v2.5 | `eleven_flash_v2_5` |
 | Eleven v3 | `eleven_v3` |
-
-:::info 
-Extra ElevenLabs voices can be added by entering the voice ID directly into the Voice panel search bar. This feature is available only when ElevenLabs is configured with your own API key.
-:::
 
 ### Sarvam
 
