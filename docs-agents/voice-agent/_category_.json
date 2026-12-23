@@ -3,7 +3,7 @@
     "position": 2,
     "link": {
         "type": "generated-index",
-        "description": "Connect phone numbers and SIP trunks to your AI voice agents."
+        "description": "Build AI voice agents that talk to people on phone calls and in the browser, connect them to phone numbers and campaigns, and read the results of every call."
     },
     "className": "sidebar_category_heading",
     "collapsed": false,

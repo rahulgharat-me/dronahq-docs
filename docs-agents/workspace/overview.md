@@ -13,7 +13,7 @@ Everything in DronaHQ AI Agents belongs to a workspace. Your agents, tools, know
 |------|----------------|
 | **Agents** | Your chat agents. At the top, Artisan can build a new agent from a description. See [Agent Lists](/agents/workspace/agent-lists) and [Artisan](/agents/getting-started/artisan). |
 | **Data Agents** | Agents that answer questions from your database. See [Agent Lists](/agents/workspace/agent-lists) and [Data Agent](/agents/getting-started/data-agent). |
-| **Voice** | Voice agents and the screens they use: **Agents** ([builder overview](/agents/voice-agent/builder/overview)), **Phone Number / SIP** ([Telephony](/agents/voice-agent/telephony/introduction)), **Campaigns** ([Campaigns](/agents/voice-agent/campaigns/overview)), **Voice Models** ([Voice Models](/agents/voice-agent/voice-models)) and **Concurrency Management** ([Concurrency Management](/agents/voice-agent/concurrency)). |
+| **Voice** | Voice agents and the screens they use (see [Voice Agents Overview](/agents/voice-agent/overview)): **Agents** ([builder overview](/agents/voice-agent/builder/overview)), **Phone Number / SIP** ([Telephony](/agents/voice-agent/telephony/introduction)), **Campaigns** ([Campaigns](/agents/voice-agent/campaigns/overview)), **Voice Models** ([Voice Models](/agents/voice-agent/voice-models)) and **Concurrency Management** ([Concurrency Management](/agents/voice-agent/concurrency)). |
 | **Models** | The language models your agents can use, and your own provider keys. See [Models](/agents/getting-started/models). |
 | **Knowledge Base** | Documents, text and Q&A your agents can search. See [Knowledge Base](/agents/getting-started/knowledge-base). |
 | **Connectors** | Opens the connectors screen in DronaHQ Studio in a new tab. |
