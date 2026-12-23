@@ -1,5 +1,28 @@
 [
    {
+    "timestamp": 1797395876000,
+    "tags": [
+      "Self-Hosted",
+      "3.12.3-edge"
+    ],
+    "heading": "Version 3.12.3-edge",
+    "cards": [
+      {
+        "title":"Added",
+        "type":"added",
+        "points":["Added secure automation webhook generation and API key management."
+]
+      },
+      {
+        "title":"Fixed",
+        "type":"fixed",
+        "points":["Fixed an issue where the gcloud_storage_bucket_proxy_url configuration was missing.",
+"Fixed an issue where the Public Users API was unable to activate or deactivate users."
+    ]
+  }
+]
+   },
+   {
     "timestamp": 1796103483000,
     "tags": [
       "Self-Hosted",
