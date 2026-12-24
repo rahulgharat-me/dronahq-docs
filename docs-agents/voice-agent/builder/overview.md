@@ -38,10 +38,10 @@ A new agent starts with these settings:
 
 The **Instructions** tab holds the agent's prompt: who it is, what it should do, and how it should speak. The agent follows it for the whole call. **Preview** shows the same text rendered as Markdown, and the editor shows a character count.
 
-To put a value that changes from call to call into the prompt, such as a customer's name or an order number, use a variable placeholder written as `{{variable.NAME}}`. The value is filled in when the call starts. See [Variables](/agents/voice-agent/builder/variables).
+To put a value that changes from call to call into the prompt, such as a customer's name or an order number, use a variable placeholder written as `{{variable.NAME}}`. The value is filled in when the call starts. For the phone numbers on the call, use [call details](/agents/voice-agent/builder/variables#call-details) such as `{{call.customer}}`. See [Variables](/agents/voice-agent/builder/variables).
 
 :::warning
-Only the `{{variable.NAME}}` form is filled in on a voice call. Other forms, such as `{{customer_name}}` or `{{current_user.name}}`, are left in the text exactly as written.
+Only `{{variable.NAME}}` and the [call details](/agents/voice-agent/builder/variables#call-details) are filled in on a voice call. Other forms, such as `{{customer_name}}` or `{{current_user.name}}`, are left in the text exactly as written.
 :::
 
 Along with your instructions, the agent is also given the current date and time in the agent's **Timezone**.
@@ -100,7 +100,7 @@ The agent opens the call. This is the default.
 |---------|--------------|--------------------|
 | Ignore user speech before welcome message | When on, anything the caller says before or during the greeting is ignored, so the greeting always plays in full. When off, a caller who speaks first cuts the wait short, and if they talk before or over the greeting, the agent drops the greeting and answers them instead. | On. |
 | Welcome delay | How long the agent waits after the call connects before it greets the caller. | 0 seconds. From 0 to 30 seconds. |
-| Custom message | The agent says exactly the text you enter. You can use `{{variable.NAME}}` placeholders, for example `Hi {{variable.first_name}}, this is Maya from Acme.` | — |
+| Custom message | The agent says exactly the text you enter. You can use `{{variable.NAME}}` placeholders and call details such as `{{call.customer}}`, for example `Hi {{variable.first_name}}, this is Maya from Acme.` | — |
 | Dynamic message | The model writes the greeting at the start of each call from your instructions and what it knows at that point, such as the current time and any data your [pre-call webhook](/agents/voice-agent/webhook-reference#your-response) returned. If it can't write one, the agent says the **Custom message** text instead, or "Hello! How can I help you today?" if that is empty. | New agents use **Dynamic message**. |
 
 :::tip

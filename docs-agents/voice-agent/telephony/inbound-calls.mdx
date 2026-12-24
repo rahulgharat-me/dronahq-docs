@@ -85,6 +85,15 @@ A Google Sheet or CSV needs a `contact_number` column. Every other column is pas
 
 Numbers match with or without a country code: DronaHQ tries the caller's full number first, then its last 10 digits. For example, a caller on `+919876543210` matches a row with `9876543210`.
 
+### Use the record in your text
+
+The agent receives the whole record on its own. To put one value in an exact place, write `{{call.datasource.COLUMN}}`, for example `Hi {{call.datasource.name}}, thanks for calling.` It works everywhere the other [call details](/agents/voice-agent/builder/variables#call-details) do: the greeting, the instructions, tools, skills and webhooks.
+
+- For a column name with spaces, use underscores: the column `Plan Type` is `{{call.datasource.plan_type}}`. Capital letters don't matter.
+- With an **Internal API**, use the field names of the JSON object it returns.
+- `{{call.datasource}}` on its own gives the whole record as JSON.
+- The value is blank when the caller isn't found, the lookup fails or doesn't finish in time, or the record has no such column. It is also blank on outbound and web calls. Write a greeting that still reads well without it.
+
 ### Use a Google Sheet
 
 1. In Google Sheets, click **Share** and set general access to **Anyone with the link → Viewer**.
