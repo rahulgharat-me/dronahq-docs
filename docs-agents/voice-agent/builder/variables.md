@@ -44,18 +44,23 @@ Only the `{{variable.NAME}}` form is a variable. A bare `{{first_name}}` is not 
 The values of variables you use in the instructions are part of the prompt the model reads. They are also given to [structured outputs](/agents/voice-agent/builder/structured-outputs) at the end of the call.
 :::
 
-## Call Details in Tools
+## Call Details
 
-Tool fields can also use details of the call in progress. These work in tool fields only, not in the instructions or the greeting.
+You can also use details of the call in progress, such as the caller's phone number. You don't create these: they are filled in on every call. For example, `Hi, I see you're calling from {{call.customer}}.`
 
 | Placeholder | Value |
 |-------------|-------|
 | `{{call.customer}}` | The other person's phone number. On an outbound call it's the number dialled; on an inbound call it's the caller. |
 | `{{call.agent}}` | The agent's phone number on this call. |
-| `{{call.direction}}` | `inbound` or `outbound`. |
-| `{{call.from}}` | The number the call came from. |
-| `{{call.to}}` | The number the call went to. |
-| `{{current_user.call_id}}` | The ID of this call. To act on the call while it runs, see [Live Call Control](/agents/voice-agent/api/live-control). |
+| `{{call.direction}}` | `inbound`, `outbound` or `web`. |
+| `{{call.datasource.COLUMN}}` | A column of the caller's record in the agent's [data source](/agents/voice-agent/telephony/inbound-calls#use-the-record-in-your-text). Inbound calls only. |
+| `{{current_user.call_id}}` | The ID of this call. Works in tool fields only. To act on the call while it runs, see [Live Call Control](/agents/voice-agent/api/live-control). |
+
+The `{{call.…}}` placeholders work in every field listed in [Use a Variable](#use-a-variable), and also in the speech recovery lines, the inactivity message, and a skill's trigger, goal and exit condition.
+
+:::note
+Web calls, including the **Playground**, have no phone numbers, so `{{call.customer}}` and `{{call.agent}}` are blank there. To hear them filled in, make a phone call to or from the agent.
+:::
 
 ## Set a Value for Each Call
 
