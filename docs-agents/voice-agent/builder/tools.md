@@ -28,7 +28,7 @@ Tools are part of the draft. Publish the agent to use them on live calls. See [P
 | Agents | Other agents in your workspace. |
 | Voice Tools | Transfer Call, Send DTMF and Send Text. This tab is only in the voice agent builder. |
 
-Fixed values in a tool's fields, such as a REST API tool's URL and headers, can use [variables](/agents/voice-agent/builder/variables) and call details such as `{{call.customer}}`. See [Call Details in Tools](/agents/voice-agent/builder/variables#call-details-in-tools).
+Fixed values in a tool's fields, such as a REST API tool's URL and headers, can use [variables](/agents/voice-agent/builder/variables) and call details such as `{{call.customer}}`. See [Call Details](/agents/voice-agent/builder/variables#call-details).
 
 ## Voice Tools
 

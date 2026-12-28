@@ -7,7 +7,7 @@ title: "Webhook Payload Reference"
 
 This page lists what the platform sends to your Pre-Webhook and Post-Webhook URLs, how it retries, and what it does with your reply. To set the webhooks up, see [Webhook](/agents/voice-agent/webhook).
 
-Both webhooks are on when their **URL** is set, and off when it is empty. The URL, the headers, the pre-call **Query Params** and the post-call **Request Body** can use variables written as `{{variable.NAME}}`. They are filled in from the agent's variables and the values sent for the call. See [Variables](/agents/voice-agent/builder/variables).
+Both webhooks are on when their **URL** is set, and off when it is empty. The URL, the headers, the pre-call **Query Params** and the post-call **Request Body** can use variables written as `{{variable.NAME}}`. They are filled in from the agent's variables and the values sent for the call. [Call details](/agents/voice-agent/builder/variables#call-details) such as `{{call.customer}}` work there too. See [Variables](/agents/voice-agent/builder/variables).
 
 ## Pre-Call Webhook
 
