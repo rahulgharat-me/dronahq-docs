@@ -117,6 +117,8 @@ curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
       "is_linked": true,
       "capabilities": { "voice": true, "sms": true, "mms": true, "fax": false, "sms_enabled": true },
       "sip_trunk_uuid": null,
+      "inbound_sip_address": null,
+      "inbound_sip_address_note": null,
       "inbound_taken_elsewhere": true,
       "inbound_taken_by": "3b7e1c2a-5d4f-4e8a-9b6c-0f1e2d3c4b5a"
     },
@@ -130,6 +132,8 @@ curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
       "is_linked": false,
       "capabilities": { "voice": true, "sms": false, "mms": false, "fax": false, "sms_enabled": false },
       "sip_trunk_uuid": null,
+      "inbound_sip_address": null,
+      "inbound_sip_address_note": null,
       "inbound_taken_elsewhere": false,
       "inbound_taken_by": null
     }
@@ -148,7 +152,9 @@ curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
 | `other_agents_linked` | How many more agents the number is linked to, outside the key's Agent Access. Always `0` for a key set to All Agents |
 | `is_linked` | `true` when the number is linked to any agent, including agents the key can't access and agents that were deleted while linked. A number whose only link is to a deleted agent reads `is_linked: true` with an empty `agents` and `other_agents_linked: 0` |
 | `capabilities` | What the number can do, as the provider reported it when the number was added: `voice`, `sms`, `mms`, `fax`. `sms_enabled` is the value you sent on add. The builder's SMS tool offers a number when `sms` or `sms_enabled` is `true` |
-| `sip_trunk_uuid` | For a `sip` number, the SIP trunk it calls through. Otherwise `null` |
+| `sip_trunk_uuid` | For a `sip` number, the SIP trunk it makes and receives calls on. Otherwise `null` |
+| `inbound_sip_address` | For a `sip` number, the SIP address your carrier sends its incoming calls to. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls). `null` for other providers, or when there is no address |
+| `inbound_sip_address_note` | For a `sip` number without an address, the reason. Otherwise `null` |
 | `inbound_taken_elsewhere` | `true` when an agent already answers inbound calls on this number. A number answers inbound calls for one agent only; outbound calls from it aren't affected |
 | `inbound_taken_by` | The agent that answers them, or `null` if none does or the key can't access it |
 
@@ -288,6 +294,8 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
     "is_linked": false,
     "capabilities": { "voice": true, "sms": true, "mms": true, "fax": false, "sms_enabled": true },
     "sip_trunk_uuid": null,
+    "inbound_sip_address": null,
+    "inbound_sip_address_note": null,
     "inbound_taken_elsewhere": false,
     "inbound_taken_by": null
   }
@@ -323,7 +331,7 @@ Without the header, a retry sent after the first request finished fails with `40
 
 `DELETE /voice/phone_numbers/{phone_uuid}`
 
-Removes a number from your workspace **permanently**, as **Delete** does in the app. A `sip` number is also removed from its SIP trunk.
+Removes a number from your workspace **permanently**, as **Delete** does in the app. A `sip` number is also removed from its SIP trunk. If it receives calls, remove DronaHQ's SIP address from it at your carrier first, or its calls still come to DronaHQ and are refused.
 
 - The number stays yours at the provider. DronaHQ doesn't release it, so you keep paying for it there until you release it yourself.
 - **Other agents.** A key limited to some agents can't delete a number that an agent outside its list uses. It's a `403` that says how many agents still use it, or that one still answers on it.
@@ -355,11 +363,11 @@ A second delete of the same number returns `404`.
 
 Links the number to an agent, as picking it in the agent's **Call Configuration** does in the app. The number is added to the agent's inbound or outbound numbers; numbers already there stay.
 
-- **Inbound**: the agent answers calls to this number. Only **Plivo** numbers receive inbound calls; inbound calls on Twilio, Vobiz and SIP numbers are coming soon (see [Telephony](/agents/voice-agent/telephony/introduction)). An inbound link to another provider's number is saved, but no calls reach the agent through it. A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
+- **Inbound**: the agent answers calls to this number. **Plivo** and **SIP** numbers receive inbound calls. An inbound link to a Twilio or Vobiz number is saved, but no calls reach the agent through it (see [Telephony](/agents/voice-agent/telephony/introduction)). A SIP number is set up for incoming calls as part of the link, which takes a few seconds. Its trunk needs your carrier's IP addresses in [`inbound_allowed_addresses`](/agents/voice-agent/api/sip-trunks#add-a-trunk) first, or the link is refused with `422`. After you publish, give your carrier the number's `inbound_sip_address`. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls). A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
 - **Outbound**: the agent can call from this number. Several agents can call from the same number. The agent's **default** outbound number is the one a [dispatch](/agents/voice-agent/api/dispatch) that sends no `source_phone_number` calls from. An agent's first outbound number becomes its default.
 
 :::note Publish to make it live
-Linking changes the agent's **draft**. Inbound calls to the number reach the agent (Plivo numbers only), and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
+Linking changes the agent's **draft**. Inbound calls to the number reach the agent (Plivo and SIP numbers only), and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
 :::
 
 ### Body
@@ -560,9 +568,12 @@ Every error has a `detail` field, but its shape depends on the error:
 | `409` | Add: the number is already in your workspace | Nothing to do: it was added. Find it with [List numbers](#list-numbers) |
 | `409` | Add: the `Idempotency-Key` was used for a different request, or its first request is still running | Use a new key, or retry in a few seconds. See [Retry safely](#retry-safely) |
 | `409` | Link: another agent already answers inbound calls on the number | Unlink it from that agent and publish that agent, or link it here as `outbound` |
+| `409` | Link or delete, `sip` numbers only: the number is set up for incoming calls in another workspace or environment | Delete it there, or link it here as `outbound` |
+| `422` | Link as `inbound`, `sip` numbers only: its trunk has no carrier IP addresses or ranges that are too wide, the number isn't on a trunk, or it isn't a valid phone number. Nothing was saved | Fix what `detail.message` names, then link again |
 | `422` | The body is invalid, `limit` or `offset` is out of range, or on link a [call setting](#call-settings) the number doesn't take | Read `detail` |
 | `500` | Unexpected server error. `detail.message` names the action, for example `Could not add the phone number.` | Retry; contact support if it persists |
 | `503` | Add: the `Idempotency-Key` couldn't be checked. Nothing was added | Retry, or leave the header out |
+| `503` | `sip` numbers only: the number, or its trunk, couldn't be changed right now | Retry in a few minutes |
 
 ## What's Next
 

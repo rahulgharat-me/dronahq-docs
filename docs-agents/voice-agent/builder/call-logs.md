@@ -92,6 +92,7 @@ The **End Reason** column shows a short code. The call details show the same rea
 | `supervisor-transferred` | A transfer was requested through [live call control](/agents/voice-agent/api/live-control). |
 | `api-terminated` | The call was ended through [live call control](/agents/voice-agent/api/live-control). |
 | `caller-not-allowed` | An inbound caller was turned away because the agent only accepts known callers. |
+| `concurrency-limit` | An inbound call on a SIP trunk number was turned away because the **Public API** share of your call capacity was full. See [Call capacity](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#call-capacity). |
 | `no-answer` / `busy` / `declined` / `failed-dial` | The call didn't connect. |
 | `carrier-hangup` | The phone carrier ended the call. |
 | `region-blocked` | The agent uses a provider that isn't available in your data-residency region, so the call couldn't start. |

@@ -34,6 +34,7 @@ Whatever your carrier is called, the configuration you bring to DronaHQ is the s
 | **Transport** | UDP, TCP, or TLS | Your carrier's SIP settings; TLS is required for "secure trunking" |
 | **SIP Auth Username** | Digest authentication username | Your carrier's credential list / outbound trunk credentials |
 | **SIP Auth Password** | Digest authentication password | Same place as the username |
+| **Carrier IP addresses** (only to receive calls) | The addresses your carrier sends calls from | Your carrier's documentation, listed for SIP signalling. For Twilio and Plivo, DronaHQ can fill them in |
 
 
 ## The Two-Step Model
@@ -49,8 +50,10 @@ For each phone number that should be reachable via this trunk, you add it from *
 A single trunk can serve **many** phone numbers, so Step A only happens once per trunk.
 
 
-:::info
-SIP Trunking currently supports **outbound calls only** — your agent places calls through the trunk. Inbound SIP routing is coming soon.
+With these two steps, your agent can **place** calls through the trunk. To have an agent **answer** calls to the trunk's numbers, continue with [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+:::info Beta
+SIP trunking is in beta, for calls in both directions. It is marked **BETA** in the app.
 :::
 
 
@@ -61,7 +64,7 @@ The same SIP Trunking form works with every compliant carrier. We provide dedica
 - [Twilio Elastic SIP Trunk](/agents/voice-agent/telephony/sip-trunks/twilio)
 - [Plivo Zentrunk](/agents/voice-agent/telephony/sip-trunks/plivo)
 
-Other carriers (e.g., Telnyx, Vonage, Bandwidth, your own PBX) work too — collect the five values listed in the table above and follow either guide as a structural reference.
+Other carriers (e.g., Telnyx, Vonage, Bandwidth, your own PBX) work too — collect the values listed in the table above and follow either guide as a structural reference.
 
 
 ## Choosing a Transport
@@ -81,4 +84,5 @@ Use TLS for any trunk that handles real customer traffic. TLS protects the SIP s
 
 - [Configure a SIP Trunk with Twilio](/agents/voice-agent/telephony/sip-trunks/twilio)
 - [Configure a SIP Trunk with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo)
+- [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls)
 - [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

@@ -197,11 +197,18 @@ The call leg on Twilio's side will appear in your Twilio call logs against the t
 An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one.
 
 
+
+## Receive Calls on This Trunk
+
+The steps above let the agent make calls. To have an agent answer calls to the trunk's numbers, add Twilio's IP addresses to the trunk in DronaHQ, link the number under **Inbound Settings**, publish the agent, and then add DronaHQ's SIP address to your Twilio trunk. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+
 ## Troubleshooting
 
 | Problem | Likely cause | Fix |
 |---|---|---|
 | Twilio returns `401 Unauthorized` for outbound calls | Wrong digest username or password | Re-check the credential list values; re-enter the password in DronaHQ |
+| Calls fail or drop as soon as they're answered, and the trunk uses UDP or TCP | Secure Trunking is on in Twilio, so it only allows encrypted calls | On the **SIP Trunks** tab, edit the trunk and set **Transport** to **TLS** |
 | Calls connect but drop after a few seconds with TLS | Secure Trunking is not actually enabled on the trunk, or port is `5060` instead of `5061` | Enable Secure Trunking in Twilio and set port `5061` in DronaHQ |
 | Twilio rejects with `403 Forbidden` from a specific geo | Geo-permissions block | Enable the destination country in Twilio's **Voice → Settings → Geo-permissions** |
 | Number was added, but calls from it fail | The number isn't attached to the trunk yet. DronaHQ doesn't check this with Twilio when you add the number, so it only shows up when a call is placed | Go back to Twilio Console → trunk → **Numbers → Add Existing Numbers** |
@@ -218,6 +225,7 @@ An agent can have several outbound numbers — click **Add more** to add another
 
 ## What's Next
 
+- [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls) — have an agent answer calls to the trunk's numbers
 - [SIP Trunking with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo) — same flow for Plivo Zentrunk
 - [Twilio Phone Number](/agents/voice-agent/telephony/phone-numbers/twilio) — non-trunk Twilio import flow
 - [SIP Trunking — Introduction](/agents/voice-agent/telephony/sip-trunks/introduction) — back to the SIP overview

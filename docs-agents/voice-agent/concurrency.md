@@ -16,7 +16,7 @@ The **Concurrent Call Capacity** card shows the most calls your workspace can ru
 - **Manage add-ons** opens your plan page, where you can add capacity. See [Reserved Concurrency](/agents/workspace/billing#reserved-concurrency).
 - **View live monitor** opens the [Live Call Monitor](#live-call-monitor).
 
-Inbound phone calls are not held back by these settings. They apply to campaign calls, API calls, test calls and web calls.
+These settings apply to campaign calls, API calls, test calls, web calls and inbound calls on SIP trunk numbers. Inbound calls on Plivo numbers are not held back by them.
 
 :::note Before your first save
 Until someone saves this page, your workspace uses the platform defaults, and a banner says so. The values on the page are those defaults. Save to keep your own.
@@ -29,7 +29,7 @@ The **Channel Capacity Allocation** card divides the total into three shares. Ea
 | Share | What it covers | When the share is full |
 |---|---|---|
 | **Campaigns** | Calls placed by [campaigns](/agents/voice-agent/campaigns/managing-campaigns), one-off and recurring. | Calls wait in the queue. |
-| **Public API** | Calls from the [Outbound Call Dispatch API](/agents/voice-agent/api/dispatch), and test calls, whether placed through the API or from the app. | Dispatch calls wait in the queue. Test calls are refused straight away. |
+| **Public API** | Calls from the [Outbound Call Dispatch API](/agents/voice-agent/api/dispatch), test calls, whether placed through the API or from the app, and [inbound calls on SIP trunk numbers](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#call-capacity). | Dispatch calls wait in the queue. Test calls and inbound calls are refused straight away. |
 | **Web Widget** | Web calls: the **Playground**, your published widget and shared pages, and [web call links](/agents/voice-agent/api/web-call-links). | Refused straight away. Web calls never queue. |
 
 To change the split:

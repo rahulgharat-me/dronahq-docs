@@ -95,7 +95,7 @@ To publish, send `"publish": true` on create or update, or click **Publish** in 
 | `publish` | Meaning |
 |---|---|
 | `null` | You didn't ask to publish |
-| `{"published": true, "version": "0.1.0", "version_uuid": "…", "release_type": "minor", "release_notes": "…"}` | Published |
+| `{"published": true, "version": "0.1.0", "version_uuid": "…", "release_type": "minor", "release_notes": "…", "warnings": []}` | Published. `warnings` names each SIP trunk number that may not [receive calls](/agents/voice-agent/telephony/sip-trunks/receive-calls) yet, and what to do about it |
 | `{"published": false, "error": "…"}` | The publish failed. Your changes were saved to the draft first, so they are kept. Retry with `{"publish": true}`. An unexpected failure reads `"Publish failed; the draft was saved."` |
 
 ### Release notes

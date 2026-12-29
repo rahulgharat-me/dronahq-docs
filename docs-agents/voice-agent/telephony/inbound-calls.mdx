@@ -8,7 +8,7 @@ title: "Inbound Calls"
 An inbound call is a call that someone places to your phone number and your voice agent answers. This page covers how to connect a number for inbound calls, what a caller hears when a call can't reach the agent, and how to look callers up in your own contact list so the agent knows who is calling.
 
 :::warning
-Inbound calls work only on **Plivo** numbers. The **Inbound Phone Number** list shows every number in your workspace, but calls to a Twilio, Vobiz or SIP trunk number don't reach the agent. Use those numbers for outbound calls.
+Inbound calls work on **Plivo** numbers and on numbers added through **SIP Trunking**. The **Inbound Phone Number** list shows every number in your workspace, but calls to a number you added with your Twilio or Vobiz credentials don't reach the agent. To receive calls on one, [move it to a SIP trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk).
 :::
 
 
@@ -16,7 +16,9 @@ Inbound calls work only on **Plivo** numbers. The **Inbound Phone Number** list 
 
 You need:
 
-- A Plivo number added under **Voice → Phone Number / SIP**. See [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo).
+- A number added under **Voice → Phone Number / SIP**, in one of these ways:
+  - A **Plivo** number. See [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo).
+  - A **SIP trunk** number. It needs a few settings in DronaHQ and at your carrier first. Follow [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls), then come back here to look callers up in your data.
 - A voice agent that you can publish.
 
 When you add a Plivo number, DronaHQ assigns it to an application named **DHQ-Voice-Inbound** in your Plivo account. This is what sends the number's incoming calls to DronaHQ. See [Step 4: Verification](/agents/voice-agent/telephony/phone-numbers/plivo#step-4-verification) on the Plivo page.
@@ -26,7 +28,7 @@ When you add a Plivo number, DronaHQ assigns it to an application named **DHQ-Vo
 
 1. Open the voice agent.
 2. In the right-side panel, expand **Call Configuration → Inbound Settings**.
-3. From the **Inbound Phone Number** dropdown, select your Plivo number.
+3. From the **Inbound Phone Number** dropdown, select your number.
 4. To answer on more numbers, click **Add more** and select another number.
 5. Publish the agent.
 
@@ -47,12 +49,14 @@ A number answers incoming calls for one agent at a time. If another agent alread
 
 ## When a Call Can't Reach the Agent
 
-If DronaHQ can't hand a call to an agent, the caller hears **"Sorry, this number is not available right now. Please try again later."** and the call ends. This happens when:
+On a **Plivo** number, if DronaHQ can't hand a call to an agent, the caller hears **"Sorry, this number is not available right now. Please try again later."** and the call ends. This happens when:
 
 - No agent's published version has the number under **Inbound Settings**.
 - The agent was never published.
 - The agent accepts only known callers and the caller isn't in its data source. See [Allow only known callers](#allow-only-known-callers).
 - The call couldn't be started.
+
+On a **SIP trunk** number, the call isn't answered and DronaHQ plays no message. These calls can also be turned away when your workspace's call capacity is full. See [Why a Call Failed](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed).
 
 
 ## During an Inbound Call
@@ -144,7 +148,7 @@ Keep the endpoint fast and the response small, up to 1 MB. If the lookup is stil
 
 ### Allow only known callers
 
-Once you choose a data source, the **Allow incoming calls only from this database** toggle appears. When it is on, a caller whose number isn't in the data source is turned away before the call is answered. No agent runs, the caller hears the same "not available" message as above, and the call log shows the end reason `caller-not-allowed`.
+Once you choose a data source, the **Allow incoming calls only from this database** toggle appears. When it is on, a caller whose number isn't in the data source is turned away before the call is answered. No agent runs, and the call log shows the end reason `caller-not-allowed`. On a Plivo number the caller hears the same "not available" message as above. On a SIP trunk number the call isn't answered, and callers who hide their number are turned away too.
 
 If the data source can't be read, for example because your API is down, the call goes through.
 
@@ -167,7 +171,8 @@ When an inbound call comes in to an agent with a data source, the [post-call web
 |---|---|---|
 | Every caller hears "Sorry, this number is not available right now." | The agent isn't published, or its published version doesn't have the number | Select the number under **Inbound Settings** and publish the agent |
 | Only some callers hear that message | **Allow incoming calls only from this database** is on and their numbers aren't in the data source | Add the numbers to the data source, or turn the toggle off and publish |
-| Calls never reach DronaHQ, or reach your old setup | The number isn't assigned to the **DHQ-Voice-Inbound** application in Plivo | In the Plivo Console, open the number and set its application to **DHQ-Voice-Inbound** |
+| Calls to a Plivo number never reach DronaHQ, or reach your old setup | The number isn't assigned to the **DHQ-Voice-Inbound** application in Plivo | In the Plivo Console, open the number and set its application to **DHQ-Voice-Inbound** |
+| Calls to a SIP trunk number never reach the agent | The carrier's IP addresses are missing from the trunk, or the carrier doesn't send the calls to DronaHQ | See [Why a Call Failed](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed) |
 | The number is greyed out as **in use elsewhere** | Another agent answers calls on it | Unlink it from that agent, publish that agent, then select it here |
 | The agent doesn't know a caller who is in your data | The data source isn't published, the sheet isn't shared publicly, or the number is in a different column | Run **Test** or **Lookup a number**, fix the source, then publish |
 
@@ -175,6 +180,7 @@ When an inbound call comes in to an agent with a data source, the [post-call web
 ## What's Next
 
 - [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — add the number that takes the calls
+- [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls) — take calls through your own carrier
 - [Call Settings](/agents/voice-agent/telephony/call-settings) — ring time, answering machine detection and keypad input for outbound calls
 - [Call Logs](/agents/voice-agent/builder/call-logs) — see each call and how it ended
 - [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

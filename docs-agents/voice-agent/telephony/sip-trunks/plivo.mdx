@@ -153,6 +153,12 @@ The call should appear in the Plivo trunk's call logs.
 An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one.
 
 
+
+## Receive Calls on a Plivo Trunk
+
+The steps above let the agent make calls. Receiving them needs a second, **inbound** trunk in Plivo, with the number attached to that one. Before you create it, add Plivo's IP addresses to the trunk in DronaHQ, link the number under **Inbound Settings** and publish the agent. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+
 ## Troubleshooting
 
 | Problem | Likely cause | Fix |
@@ -175,6 +181,7 @@ An agent can have several outbound numbers — click **Add more** to add another
 
 ## What's Next
 
+- [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls) — have an agent answer calls to the trunk's numbers
 - [SIP Trunking with Twilio](/agents/voice-agent/telephony/sip-trunks/twilio) — same flow for Twilio Elastic SIP
 - [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — non-trunk Plivo import flow
 - [SIP Trunking — Introduction](/agents/voice-agent/telephony/sip-trunks/introduction) — back to the SIP overview

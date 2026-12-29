@@ -282,6 +282,7 @@ Credits are looked up from the billing system per call when you request the list
 | `api-terminated` | Ended through the live-call control API (`POST /voice/control/{call_id}`) |
 | `supervisor-transferred` | A transfer was requested through the [live call control API](./live-control.mdx). It also reads this when that transfer failed and the call carried on |
 | `caller-not-allowed` | An inbound call screened out because the agent only accepts known callers and the number wasn't in its data source |
+| `concurrency-limit` | An inbound call on a SIP trunk number that was turned away because every slot of the **Public API** share was in use |
 | `no-answer` / `busy` / `declined` / `failed-dial` / `carrier-hangup` | The dial did not connect, or the carrier ended it — `end_reason_detail` and the `hangup_cause_*` fields carry the carrier's reason |
 | `region-blocked` | The agent uses a provider that can't serve this deployment's data-residency region. The call ended before any provider connected |
 | `agent-error` / `transcriber-error` / `llm-error` / `tts-error` / `transport-error` / `worker-shutdown` | The platform ended the call |
