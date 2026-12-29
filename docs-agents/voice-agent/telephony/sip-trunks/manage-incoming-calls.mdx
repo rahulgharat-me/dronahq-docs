@@ -1,0 +1,59 @@
+---
+sidebar_position: 5
+title: "Manage Incoming Calls"
+---
+
+# Manage Incoming Calls on a SIP Trunk
+
+For numbers that are already set up. To set one up, see [Receive Calls](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+
+## Why a Call Failed
+
+DronaHQ doesn't answer the calls it turns away, and plays no message. Look the call up in [Call Logs](/agents/voice-agent/builder/call-logs):
+
+| In Call Logs | Why | What to do |
+|---|---|---|
+| Not there | The agent isn't published with the number, or the carrier called from an address that isn't on the trunk's list | Publish the agent, then compare **Carrier IPs** with your carrier's current list |
+| `caller-not-allowed` | The agent only accepts [known callers](/agents/voice-agent/telephony/inbound-calls#allow-only-known-callers), and this caller isn't one or hides their number | Add the caller to your data source, or turn the setting off |
+| `concurrency-limit` | Your call capacity was full | See [Call capacity](#call-capacity) |
+| `carrier-hangup` on every call, right after the agent answers | Your carrier encrypts its calls, but the trunk in DronaHQ uses UDP or TCP. On Twilio, this happens when **Secure Trunking** is on | Set the trunk's **Transport** to **TLS**. See [Switch a trunk to TLS](#switch-a-trunk-to-or-from-tls) |
+| `transport-error` | The agent couldn't be started | Call again. If it keeps happening, contact DronaHQ support |
+
+If Plivo refuses calls to a `+91` number with hangup code `4590`, check that your Plivo organization is in the India data region.
+
+
+## Call Capacity
+
+Incoming SIP calls use the **Public API** share of your [call capacity](/agents/voice-agent/concurrency#split-capacity-between-channels). When it is full, new calls are turned away; they don't wait in the queue. If you expect many calls at once, raise that share.
+
+
+## Switch a Trunk to or from TLS
+
+The end of the SIP address changes, so your carrier needs the new one.
+
+- **To TLS:** change the trunk's **Transport** in DronaHQ first. Then enter the new address at your carrier and turn on encryption there.
+- **From TLS:** do it the other way round, carrier first.
+
+Make both changes right after each other, with no campaign running. Outbound calls on the trunk fail in between. On Twilio, the encryption setting is called **Secure Trunking**.
+
+
+## Move a Twilio or Vobiz Number to a SIP Trunk
+
+A number you added with your Twilio or Vobiz credentials can't receive calls. Add it again on a SIP trunk instead. You keep the number at your carrier.
+
+1. Let any running campaign that uses the number finish.
+2. Delete the number in DronaHQ, and add it again on a SIP trunk.
+3. Select it again under your agent's **Outbound Settings**, and publish.
+4. Select it again in your scheduled and recurring campaigns.
+5. Set it up to [receive calls](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+:::info
+SIP trunk numbers can't send SMS or detect answering machines. If your agent needs either, keep another number for it.
+:::
+
+
+## Stop Answering Calls
+
+- **To stop answering**, unlink the number under **Inbound Settings** and publish the agent.
+- **To delete the number**, first remove DronaHQ's SIP address from it at your carrier. Otherwise its calls still come to DronaHQ and are refused.

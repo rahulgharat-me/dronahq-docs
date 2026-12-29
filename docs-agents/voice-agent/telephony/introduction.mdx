@@ -7,7 +7,7 @@ import Thumbnail from '@site/src/components/Thumbnail';
 
 # Voice Agent Telephony
 
-Voice Agent Telephony lets your AI agent **place real phone calls** over the public telephone network, and **receive** them on Plivo numbers.
+Voice Agent Telephony lets your AI agent **place real phone calls** over the public telephone network, and **receive** them on Plivo numbers and SIP trunks.
 
 Once a phone number is connected, your agent can talk to customers exactly like a human would — answer questions, qualify leads, confirm appointments, run surveys, or place outbound follow-up calls — using natural voice on either end of the line.
 
@@ -40,7 +40,7 @@ If you don't have any telephony setup yet, the fastest path is a **phone number*
 | Capability | Twilio | Plivo | Vobiz | SIP Trunking |
 |---|---|---|---|---|
 | Outbound calls | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
-| Inbound calls | 🚧 Coming soon | ✅ Yes | 🚧 Coming soon | 🚧 Coming soon |
+| Inbound calls | 🚧 Coming soon (use a SIP trunk) | ✅ Yes | 🚧 Coming soon (use a SIP trunk) | ✅ Yes (beta) |
 | SMS | ✅ Yes | ✅ Yes | — | — |
 | Blind transfer | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes (SIP REFER) |
 | Warm transfer | ✅ Yes | ✅ Yes | ✅ Yes | ⚠️ Partial (see below) |
@@ -51,7 +51,12 @@ If you don't have any telephony setup yet, the fastest path is a **phone number*
 **Caller keypad input** means the agent hears the keys the person on the call presses. To have the agent press keys itself, for example to get through a phone menu, use the [Send DTMF](/agents/voice-agent/builder/tools#send-dtmf) tool.
 
 :::info
-**Inbound calls** work on **Plivo** numbers: select the number under the agent's **Call Configuration → Inbound Settings → Inbound Phone Number**, then publish the agent. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls). For Twilio, Vobiz, and SIP Trunking, inbound calls are coming soon — use them for **outbound** calls, where your agent places the call and the recipient picks up.
+**Inbound calls** work on **Plivo** numbers and on numbers added through **SIP Trunking**:
+
+- **Plivo**: select the number under the agent's **Call Configuration → Inbound Settings → Inbound Phone Number**, then publish the agent. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls).
+- **SIP Trunking**: your carrier's IP addresses and DronaHQ's SIP address need to be set up as well. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls).
+
+A number you added with your Twilio or Vobiz credentials can only make calls for now. To receive calls on it, [move it to a SIP trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk) at the same carrier.
 :::
 
 :::note
@@ -100,9 +105,10 @@ Start with the provider you have credentials for:
 - [SIP Trunking — Introduction](/agents/voice-agent/telephony/sip-trunks/introduction)
 - [SIP Trunking with Twilio](/agents/voice-agent/telephony/sip-trunks/twilio)
 - [SIP Trunking with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo)
+- [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls)
 
 Once a number is connected:
 
-- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — answer calls to your Plivo numbers and look callers up in your data
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — answer calls to your numbers and look callers up in your data
 - [Call Settings](/agents/voice-agent/telephony/call-settings) — the settings each outbound number has
 - [Data Residency](/agents/voice-agent/data-residency) — keep an agent's data in India

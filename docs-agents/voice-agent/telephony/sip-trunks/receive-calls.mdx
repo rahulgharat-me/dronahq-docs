@@ -1,0 +1,98 @@
+---
+sidebar_position: 4
+title: "Receive Calls"
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Receive Calls on a SIP Trunk
+
+Have a voice agent answer calls to your SIP trunk number. There are three steps: two in DronaHQ, then one at your carrier.
+
+Common uses:
+
+- **Support line**: answer questions from your [knowledge base](/agents/voice-agent/builder/knowledge-base), and [transfer the caller](/agents/voice-agent/builder/tools#set-up-transfers-on-a-sip-trunk) to a person when needed.
+- **Appointment booking**: find a free slot and book it during the call, with a [tool](/agents/voice-agent/builder/tools).
+- **Order status**: [recognize the caller](/agents/voice-agent/telephony/inbound-calls) by their number and look up their order.
+- **After-hours calls**: forward your main line to the agent when your team is offline.
+
+**Before you start**, the number must be on a SIP trunk in DronaHQ. If it isn't yet, follow the [Twilio](/agents/voice-agent/telephony/sip-trunks/twilio) or [Plivo](/agents/voice-agent/telephony/sip-trunks/plivo) guide. If you added it with your Twilio or Vobiz credentials, [move it to a trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk) first.
+
+
+## Step 1: Add your carrier's IP addresses
+
+DronaHQ only accepts calls from the addresses you list here.
+
+1. Go to **Voice → Phone Number / SIP** and open the **SIP Trunks** tab.
+2. In your trunk's **Carrier IPs** column, click **Add IPs**.
+3. Click **Add Twilio's addresses** or **Add Plivo's addresses**. For another carrier, enter the SIP signalling addresses from its documentation, one per line.
+4. Click **Save & Sync**.
+
+
+## Step 2: Link the number and publish
+
+1. Open your voice agent and expand **Call Configuration → Inbound Settings**.
+2. Under **Inbound Phone Number**, select your SIP number.
+3. Click **Publish**.
+
+:::info Publish first
+Publish before you change anything at your carrier. Until then, DronaHQ refuses the calls.
+:::
+
+
+## Step 3: Point your carrier to DronaHQ
+
+On the **SIP Trunks** tab, copy the **SIP address for incoming calls**. It looks like `sip:your-project.sip.example.com;transport=tcp`. If you see more than one, use the one labelled for your trunk's transport and your number.
+
+<Tabs>
+<TabItem value="twilio" label="Twilio" default>
+
+1. In the Twilio Console, open **Elastic SIP Trunking** and select your trunk.
+2. Under **General Settings**, check **Secure Trunking**. If it's on, your trunk in DronaHQ must use **TLS**: on the **SIP Trunks** tab, click **Edit**, change **Transport** to **TLS** and click **Save & Sync**. Then copy the SIP address again.
+3. On the **Inbound** tab, click **Add inbound URI** and paste the SIP address.
+4. On the **Numbers** tab, add your phone number.
+
+:::info Calls drop as soon as they're answered?
+Secure Trunking is on in Twilio, but the trunk in DronaHQ still uses UDP, the default. Change it to TLS as in step 2.
+:::
+
+</TabItem>
+<TabItem value="plivo" label="Plivo">
+
+1. In the Plivo Console, create an **inbound** SIP trunk. Your outbound trunk can't receive calls.
+2. As its **Primary URI**, paste the SIP address without `sip:` at the start.
+3. Attach your phone number to this inbound trunk.
+
+For Indian numbers (`+91`), your Plivo organization must be in the **India** data region. You choose the region when you create the organization, and can't change it later.
+
+</TabItem>
+<TabItem value="other" label="Vobiz, Telnyx and others">
+
+Open your number's settings for incoming calls. If there is one field, paste the whole SIP address. If there are separate fields, enter:
+
+- **Host**: the part between `sip:` and `;`
+- **Port**: `5060`, or `5061` if your trunk uses TLS
+- **Transport**: TCP, or TLS if your trunk uses TLS
+
+</TabItem>
+</Tabs>
+
+Now call the number. The agent answers, and the call appears in [Call Logs](/agents/voice-agent/builder/call-logs).
+
+
+## If the Agent Doesn't Answer
+
+Look for the call in **Call Logs**. If it isn't there, check that:
+
+- the agent is published with the number under **Inbound Settings**
+- the trunk's **Carrier IPs** include every address your carrier calls from
+- the number is on the right trunk at your carrier
+
+If the call is there, its end reason tells you why. See [Manage Incoming Calls](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed).
+
+
+## What's Next
+
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — look callers up in your data, so the agent knows who is calling
+- [Manage Incoming Calls](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls) — call capacity, TLS, moving a number, and turning calls off

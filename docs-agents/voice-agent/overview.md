@@ -77,7 +77,7 @@ To make or take phone calls, first add a phone number from Twilio, Plivo or Vobi
 | Campaign | The agent works through a contact list, once or on a repeating schedule. | [Campaign Quickstart](/agents/voice-agent/campaigns/quickstart), [Recurring Campaigns](/agents/voice-agent/campaigns/recurring-campaigns) |
 
 :::warning
-Inbound calls work only on **Plivo** numbers. Twilio, Vobiz and SIP trunk numbers can place outbound calls only.
+Inbound calls work on **Plivo** numbers and on numbers added through [SIP Trunking](/agents/voice-agent/telephony/sip-trunks/receive-calls). Numbers added with your Twilio or Vobiz credentials can place outbound calls only.
 :::
 
 Each outbound number also has its own call settings, such as ring time and answering machine detection. See [Call Settings](/agents/voice-agent/telephony/call-settings).
