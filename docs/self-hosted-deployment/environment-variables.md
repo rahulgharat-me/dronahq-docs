@@ -604,6 +604,42 @@ Persisting secret keys can introduce security risks, including:
 To mitigate these risks, ensure that environment files are securely stored, access is restricted, and keys are rotated periodically.
 :::
 
+## Connector Outbound Security (SSRF Protection)
+
+DronaHQ validates the destination of every outbound request a connector makes — REST API connectors, their OAuth and NTLM calls, and the connector **Test API** / **Test Connection** flows. By default it refuses requests to cloud instance-metadata endpoints and to private, loopback and link-local addresses, so a connector cannot be pointed at `http://169.254.169.254/` (AWS, GCP and Azure all use this metadata address) or at internal-only services. The check runs when the connection is made and is repeated on every redirect, so it also covers hostnames that resolve to those addresses.
+
+Both variables below are optional. With neither set, the guard runs in **enforce** mode with no allowlist.
+
+#### `OUTBOUND_GUARD_MODE`
+
+Controls how the guard behaves:
+
+- `enforce` (default) — blocks cloud metadata, link-local, loopback, and private (RFC1918 / CGNAT / IPv6 ULA) addresses. A blocked request returns response code `900` with the body `{"code":"EOUTBOUNDBLOCKED"}`.
+- `report` — blocks only cloud metadata and link-local addresses; private and loopback destinations are allowed but logged as `[outbound-guard] report-only ...`. Use this to roll out the guard and discover which internal hosts your connectors legitimately use before enforcing.
+- `off` — disables the guard entirely.
+
+```shell
+OUTBOUND_GUARD_MODE=enforce
+```
+
+:::note
+Self-hosted deployments whose connectors legitimately call services on a private network (internal APIs, on-prem services exposed over HTTP) should either allowlist those hosts with [`OUTBOUND_GUARD_ALLOWLIST`](#outbound_guard_allowlist) or set `OUTBOUND_GUARD_MODE=off`. A safe rollout is to start with `report`, watch the logs, add the needed hosts to the allowlist, then switch to `enforce`.
+:::
+
+#### `OUTBOUND_GUARD_ALLOWLIST`
+
+A comma-separated list of hostnames and/or IP addresses and CIDR ranges that are allowed even though they resolve to a private address. Use this for the internal services your connectors must reach.
+
+```shell
+OUTBOUND_GUARD_ALLOWLIST=internal-api.example.com,10.20.0.0/16,192.168.1.50
+```
+
+:::caution
+Allowlisting a host disables SSRF protection for that destination. Only add hosts you control and trust, keep the list as small as possible, and never allowlist a cloud metadata address such as `169.254.169.254`.
+:::
+
+> This complements [`REST_PROXY_WHITELISTED_DOMAINS`](#rest_proxy_whitelisted_domains), which restricts which public API domains the `Data Query → REST API` feature may call. The outbound guard instead blocks internal and metadata destinations across all connectors.
+
 ## Debugging and Diagnostics
 
 These variables increase how much your deployment writes to its container log. Both are intended for diagnosing a
