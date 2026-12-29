@@ -252,6 +252,10 @@ const config = {
                 label: 'Controls and Actions',
                 to: '/controls-actions',
               },
+              {
+                label: 'Agents',
+                to: '/agents-changelog',
+              },
               // {
               //   label:'All',
               //   to: '/all-changelog'

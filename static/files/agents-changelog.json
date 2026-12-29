@@ -1,0 +1,243 @@
+[
+  {
+    "timestamp": 1798093800000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added support for inbound caller record values from the connected data source in voice agents using {{call.datasource.COLUMN}}."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced call details such as {{call.customer}} to work in voice agent instructions, greetings, skills and webhooks, in addition to tools."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1798007400000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added India data residency for voice agents to use only providers that keep data within India.",
+          "Added voice cloning in the Voice Library by uploading or recording an audio sample.",
+          "Added the Live Call Monitor and concurrency management to track running calls and split call capacity between channels.",
+          "Added Speech Recovery to let the voice agent ask again when it cannot make out what the caller said.",
+          "Added caller lookup for inbound calls using a Google Sheet, CSV or internal API.",
+          "Added the Tools API to browse the tool catalog, manage connected tool accounts, and add, update or remove voice agent tools.",
+          "Added the Folders API to create, rename and delete folders, and move voice agents between them.",
+          "Added the Web Call Links API to generate one-time links for talking to a voice agent in the browser.",
+          "Added support for scheduling and rescheduling outbound call dispatches."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced the Call Data API with endpoints to retrieve the recording link and the live call control actions of a call."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1798003800000,
+    "tags": [
+      "Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added Artisan, an AI assistant in the agent builder to create and update chat and voice agents using plain language.",
+          "Added long-term and short-term memory settings for chat agents.",
+          "Added support for using an agent as a tool in another agent."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1796884200000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added interactive call and campaign cards in Claude for the Voice MCP server.",
+          "Added Voice MCP tools to manage agent versions and LLM providers."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1796625000000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added the SIP Trunks API to add, update and delete SIP trunks.",
+          "Added the LLM Providers API to view providers and models, and manage workspace provider keys.",
+          "Added support for version history, rollback, duplication and webhook testing in the Voice Agents API.",
+          "Added support for placing test calls through the API.",
+          "Added knowledge base search to the Knowledge Bases API."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced the Campaign API to accept contacts as JSON."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1796279400000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added the Voice MCP server to manage voice agents, phone numbers, calls and campaigns from MCP-compatible AI assistants.",
+          "Added Voice MCP support for Claude, Claude Code, Cursor, Windsurf, VS Code and other HTTP clients."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1795415400000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added the Phone Numbers API to add, delete, link and unlink phone numbers.",
+          "Added the Voice Providers API to view voice and transcriber providers, and manage workspace provider keys.",
+          "Added the Knowledge Bases API to manage knowledge bases and their text, Q&A and file sources.",
+          "Added the Structured Outputs API to create, update, copy, test and delete structured outputs.",
+          "Added support for Vobiz phone numbers for outbound calls."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced API keys with separate scopes for each API.",
+          "Enhanced the Voice Agents API to manage variables, and attach or detach knowledge bases and structured outputs."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1795069800000,
+    "tags": [
+      "Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced the UI components available in agent widgets with updated component behavior and defaults. Widgets created before November 19, 2026 may require <a href=\"/agents/widgets/plugins/#ui-components-migration-guide\">minor updates</a>.",
+          "Enhanced widget charts to fit the container width, with scrollable chart variants for long data series.",
+          "Enhanced widget tables with column alignment and a scrollable table for wide data."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1794551400000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added the Voice Agents API to create, read, update and delete voice agents.",
+          "Added Live Call Control to speak through the agent, add context, transfer, end or listen to a call in progress.",
+          "Added support for recurring campaigns in the Campaign API.",
+          "Added support for editing scheduled campaigns, replacing contacts and duplicating finished campaigns in the Campaign API.",
+          "Added support for cancelling queued calls and calling with the draft version of an agent in Outbound Call Dispatch.",
+          "Added recording links in the post-call webhook for playing call recordings without an API key."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1792996200000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added support for dynamic variables in Outbound Call Dispatch to pass runtime values to the voice agent for each dispatch."
+        ]
+      }
+    ]
+  },
+  {
+    "timestamp": 1790749800000,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added support for agent overrides in Outbound Call Dispatch to change the language, timezone, greeting, LLM, voice and transcriber for a dispatch."
+        ]
+      }
+    ]
+  }
+]
