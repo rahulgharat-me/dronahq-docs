@@ -26,6 +26,27 @@ You sign in with your DronaHQ account over OAuth. No token is needed.
 1. **Add the server.** Add `https://mcp.dronahq.com/voice/mcp` to your MCP client using the steps on your client's page under [Connect your client](#connect-your-client).
 2. **Sign in.** Your client signs you in with your DronaHQ account when it connects.
 
+### Two ways to add it in Claude
+
+In Claude you can add the server in one of two ways. **Add one, not both:**
+
+- **Custom connector.** You paste the MCP server URL above. This gives Claude every tool, including creating and launching campaigns.
+- **Claude's connector directory.** Anthropic reviews the listing, so you add it with no URL to paste. This version runs a reduced set of tools: no listening in on a live call, campaigns can only be viewed, paused, stopped, cancelled, or ended (create, launch, and resume them in DronaHQ Agents), and calls go one number at a time.
+
+See [Claude and Claude Code](./clients/claude.md) for the steps.
+
+### What you allow at sign-in
+
+When you sign in you choose which voice agents the connection may use, and grant it the permissions shown on the consent screen, such as:
+
+| Permission | What it allows |
+|---|---|
+| Agents | See your voice agents' settings, and create, edit, publish or delete agents. |
+| Calls | Read call logs and transcripts, place outbound calls, start web calls with your agents or create one-time links to them, and steer calls in progress. |
+| Campaigns | See campaigns and their results, and create, launch, pause, stop or edit them, recurring ones included. |
+
+A connection added from Claude's connector directory is tagged **Directory** in **DronaHQ Agents > Developers > Manage OAuth Apps**, and its consent screen describes that version's reduced permissions: **Calls** dials one number at a time from the call card, and **Campaigns** can be viewed, paused, stopped, cancelled, or ended but not created, launched, or resumed (do those in DronaHQ Agents). To change what a connection may reach later, open Manage OAuth Apps and select **Change access**.
+
 ## Connect your client
 
 Pick your MCP client and follow its page to add the server and sign in:

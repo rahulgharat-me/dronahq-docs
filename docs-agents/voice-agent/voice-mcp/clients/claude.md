@@ -10,6 +10,13 @@ Connect Claude (Desktop and claude.ai) or Claude Code to the DronaHQ Voice MCP s
 
 ## Claude (Desktop and claude.ai)
 
+There are two ways to add the server in Claude. **Add one, not both:**
+
+- **Custom connector** — you paste the MCP server URL. This gives you every tool, including creating and launching campaigns.
+- **Claude's connector directory** — Anthropic reviews the listing, so you add it with no URL to paste. This version runs a reduced set of tools (see [Directory listing](#directory-listing) below).
+
+### Custom connector
+
 Add the server as a custom connector. Use the quick connect below, or follow the manual steps for your Claude plan.
 
 <Tabs>
@@ -54,6 +61,24 @@ Members can't add a custom connector themselves. An Owner adds it for the organi
 1. Go to Organization settings > Connectors, select Add, then Custom. If Claude asks for the connector type, choose Web.
 2. Enter DronaHQ Communications as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Add.
 3. Each member then goes to Customize > Connectors, finds DronaHQ Communications (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
+
+### Directory listing
+
+DronaHQ Communications is also listed in Claude's connector directory. Because Anthropic reviews listed connectors, you add it straight from the directory, with no URL to paste.
+
+1. In Claude, open **Customize** > **Connectors** and browse the directory (or open the DronaHQ Communications listing in Claude's directory).
+2. Select **Connect**, then sign in with your DronaHQ account and choose which voice agents Claude may use.
+3. Select **Allow**. Turn the connector on in a chat and ask, for example, “show my last 5 calls”.
+
+Open one on claude.ai: the Claude desktop app doesn't open directory listing pages from a link. Connectors belong to your Claude account, so one added on claude.ai is available in the Claude app too.
+
+The directory version runs a **reduced set of tools** compared with the custom connector:
+
+- **No live listening.** You can't listen in on a call in progress; its cards have no **Listen**.
+- **Campaigns are view, pause, stop, cancel, or end only.** You create, launch, and resume campaigns in DronaHQ Agents instead.
+- **One number per call.** Each call dials a single number, confirmed from the call card, rather than a list.
+
+A connection added from the directory is tagged **Directory** in **DronaHQ Agents > Developers > Manage OAuth Apps**, and its consent screen describes that version's reduced permissions. See [What you allow at sign-in](../overview.md#what-you-allow-at-sign-in).
 
 ## Interactive cards
 
