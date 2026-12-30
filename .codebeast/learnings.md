@@ -12,3 +12,4 @@
 - `onBrokenLinks: warn` (not throw) — broken links / markdown / duplicate routes are warnings, so a green build can still hide a bad cross-doc link. Grep the build log for `linking to` / `Broken link` to catch regressions, especially when you touch `/agents/...` paths.
 - `.md.wip` / `.mdx.wip` / `.wip` files are excluded from the build and never render — don't rely on editing one to change the live site.
 - Agents docs live under `docs-agents/` served at `/agents`; internal links must be absolute `/agents/voice-agent/...` (not relative), matching the existing pages.
+- Voice API reference lives in `docs-agents/voice-agent/api/*.mdx` (served at `/agents/...`), NOT `docs/`. The same facts are authored twice: the DronaHQ product repo ships a terser `docs/docusaurus/*.md`, and this public site has the fuller `.mdx` — mirror behavior facts between them by hand; they are not generated from each other.
