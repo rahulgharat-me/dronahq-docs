@@ -1,6 +1,9 @@
 # Dependencies
 /node_modules
 
+# Yarn install artifact; version pins live in package.json "resolutions"
+/yarn.lock
+
 # Production
 /build
 
@@ -30,3 +33,14 @@ yarn-error.log*
 .tool-versions
 
 spell_check_results.txt
+
+# dhqfactory agent — do not commit install/build artifacts
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+coverage/

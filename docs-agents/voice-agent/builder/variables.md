@@ -50,7 +50,7 @@ You can also use details of the call in progress, such as the caller's phone num
 
 | Placeholder | Value |
 |-------------|-------|
-| `{{call.customer}}` | The other person's phone number. On an outbound call it's the number dialled; on an inbound call it's the caller. |
+| `{{call.customer}}` | The other person's phone number. On an outbound call it's the number dialled; on an inbound call it's the caller. Blank when the number isn't available — see the note below. |
 | `{{call.agent}}` | The agent's phone number on this call. |
 | `{{call.direction}}` | `inbound`, `outbound` or `web`. |
 | `{{call.datasource.COLUMN}}` | A column of the caller's record in the agent's [data source](/agents/voice-agent/telephony/inbound-calls#use-the-record-in-your-text). Inbound calls only. |
@@ -59,7 +59,9 @@ You can also use details of the call in progress, such as the caller's phone num
 The `{{call.…}}` placeholders work in every field listed in [Use a Variable](#use-a-variable), and also in the speech recovery lines, the inactivity message, and a skill's trigger, goal and exit condition.
 
 :::note
-Web calls, including the **Playground**, have no phone numbers, so `{{call.customer}}` and `{{call.agent}}` are blank there. To hear them filled in, make a phone call to or from the agent.
+Web calls, including the **Playground**, have no phone numbers, so `{{call.customer}}` and `{{call.agent}}` are blank there. `{{call.customer}}` is also blank when a SIP caller withholds their number. To hear them filled in, make a phone call to or from the agent.
+
+Write any greeting or instruction that uses `{{call.customer}}` so it still reads well when the number is missing. A line like `Hi, I see you're calling from {{call.customer}}.` turns into a sentence that trails off with nothing, so keep a greeting that stands on its own — for example, open with `Thanks for calling, how can I help?` and treat the number as a bonus.
 :::
 
 ## Set a Value for Each Call
