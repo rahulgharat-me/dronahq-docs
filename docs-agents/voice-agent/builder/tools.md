@@ -3,6 +3,8 @@ sidebar_position: 4
 title: "Tools"
 ---
 
+import Thumbnail from '@site/src/components/Thumbnail';
+
 # Tools
 
 Tools let the agent act during a call: look up an order, book a slot, transfer the caller to a person, or send a text. The agent decides when to use a tool from the tool's description and your instructions, so say in the instructions when each tool should be used.
@@ -26,7 +28,7 @@ Tools are part of the draft. Publish the agent to use them on live calls. See [P
 | MCP | Tools from an MCP server. |
 | Inbuilt Skills | Web Search, Google Search, Calculator, Time, Delay, File Parser and URL Parser. |
 | Agents | Other agents in your workspace. |
-| Voice Tools | Transfer Call, Send DTMF and Send Text. This tab is only in the voice agent builder. |
+| Voice Tools | Transfer Call, Dynamic Transfer Call, Send DTMF and Send Text. This tab is only in the voice agent builder. |
 
 Fixed values in a tool's fields, such as a REST API tool's URL and headers, can use [variables](/agents/voice-agent/builder/variables) and call details such as `{{call.customer}}`. See [Call Details](/agents/voice-agent/builder/variables#call-details).
 
@@ -36,9 +38,15 @@ Voice Tools act on the phone call itself.
 
 | Tool | What it does | Settings |
 |------|--------------|----------|
-| Transfer Call | Hands the caller over to a phone number or a SIP address. | Destinations, set with **Edit**. |
-| Send DTMF | Presses keypad keys on the call, for example to get through a phone menu. | None. |
-| Send Text | Sends an SMS during the call. | Optional sender, recipient and message, set with **Edit**. |
+| [Transfer Call](#transfer-call) | Hands the caller over to a phone number or a SIP address you set up. | Destinations, set with **Edit**. |
+| [Dynamic Transfer Call](#dynamic-transfer-call) | Hands the caller over to a phone number from the agent's instructions or tools. | Optional caller ID and transfer mode, set with **Edit**. |
+| [Send DTMF](#send-dtmf) | Presses keypad keys on the call, for example to get through a phone menu. | None. |
+| [Send Text](#send-text) | Sends an SMS during the call. | Optional sender, recipient and message, set with **Edit**. |
+
+<figure>
+  <Thumbnail src="/img/agent-voice-tools/add-voice-tools.png" alt="The Voice Tools tab in Add Tools" width='60%'/>
+  <figcaption align="center"><i>The Voice Tools tab in Add Tools</i></figcaption>
+</figure>
 
 :::info
 There is no End Call tool. To let the agent hang up, turn on **Terminate Call** in [Call Configuration](/agents/voice-agent/builder/call-configuration).
@@ -55,6 +63,11 @@ There is no End Call tool. To let the agent hang up, turn on **Terminate Call** 
 5. Save, then publish the agent.
 
 You can add as many destinations as you need. Each one has its own transfer mode.
+
+<figure>
+  <Thumbnail src="/img/agent-voice-tools/transfer-call.png" alt="A Transfer Call destination named billing" width='80%'/>
+  <figcaption align="center"><i>A destination that hands over with a summary</i></figcaption>
+</figure>
 
 | Field | Destination | What it does |
 |-------|-------------|--------------|
@@ -85,7 +98,7 @@ The builder only checks that **Name** is filled in. On a call, a destination can
 - After the transfer, the agent is no longer on the call.
 - If the transfer fails, the agent says "I'm sorry, I wasn't able to complete that transfer. Let's continue — how else can I help?" and the call goes on.
 
-The agent is instructed to transfer only when the caller's request clearly matches a destination name. If the caller asks for a place you haven't set up, it says it can't transfer there and lists the places it can. Name destinations clearly, and tell the agent in the instructions when to use each one, for example: "If the caller asks about a bill, transfer to `billing`."
+The agent is instructed to transfer only when the caller's request clearly matches a destination name. If the caller asks for a place you haven't set up, it says it can't transfer there and lists the places it can. To transfer to a number the agent looks up during the call, use [Dynamic Transfer Call](#dynamic-transfer-call). Name destinations clearly, and tell the agent in the instructions when to use each one, for example: "If the caller asks about a bill, transfer to `billing`."
 
 :::note
 Transfer works on phone calls only. It doesn't work in the **Playground** or other web calls.
@@ -118,6 +131,68 @@ On SIP trunk calls, the transfer is a SIP REFER, so your carrier must allow it.
 
 For SIP trunk setup, see [SIP Trunking](/agents/voice-agent/telephony/sip-trunks/introduction).
 
+## Dynamic Transfer Call
+
+Dynamic Transfer Call transfers the caller to a phone number the agent finds during the call. There is no list of destinations to set up.
+
+The number has to come from you: from the agent's instructions, or from the result of one of its tools. For security, the agent never transfers to a number that only the caller gave, even if they insist.
+
+| Use | When |
+|-----|------|
+| [Transfer Call](#transfer-call) | Callers go to a few fixed places, such as billing or support. Also for SIP addresses and extensions. |
+| Dynamic Transfer Call | The right number depends on the caller or the time, such as their account manager, the nearest branch or whoever is on call. |
+
+### Set It Up
+
+1. Add **Dynamic Transfer Call** from the **Voice Tools** tab. It works without any settings.
+2. Give the agent the number. Either write it in the instructions, or add a tool that looks it up, such as a CRM or REST API tool.
+3. Say in the instructions when to transfer, for example: "Look up the caller's account manager with `get_account_manager`, then transfer the call to the number it returns."
+4. Place a [Test Call](/agents/voice-agent/builder/testing#place-a-test-call), then publish the agent.
+
+:::note
+Like Transfer Call, it works on phone calls only, not in the **Playground** or other web calls.
+:::
+
+### Which Numbers It Can Use
+
+DronaHQ checks where the number came from before every transfer, whatever the caller says.
+
+| The number comes from | Transferred? |
+|-----------------------|--------------|
+| The agent's instructions, including the [variables](/agents/voice-agent/builder/variables) used in them | ✅ |
+| The result of one of the agent's own tools: Ready Tools, Connector Library, Automations, Code, REST API or MCP, or its knowledge base | ✅ |
+| Only the caller, whether they say it or type it on the keypad | ❌ |
+| A tool's result, when the agent had already passed that number to a tool | ❌ |
+| Inbuilt Skills, such as Web Search, or another agent | ❌ |
+
+The caller's own number, the agent's own number, and short or emergency numbers are refused too. After a refusal, the agent tells the caller it can't transfer there and the call goes on.
+
+### Settings
+
+Click **Edit** on the tool. Both settings are optional.
+
+<figure>
+  <Thumbnail src="/img/agent-voice-tools/dynamic-transfer-call.png" alt="Dynamic Transfer Call settings" width='80%'/>
+  <figcaption align="center"><i>Dynamic Transfer Call settings</i></figcaption>
+</figure>
+
+| Setting | What it does |
+|---------|--------------|
+| Caller ID (Optional) | The number the destination sees as the caller, in E.164 format, such as `+14155551234`. Use a number your carrier lets you show. When blank, it depends on the carrier and the call. |
+| Transfer Mode | How the call is handed over. The [modes](#transfer-modes) are the same as for Transfer Call, except **Blind Transfer with summary in SIP header**. The default is **Blind Transfer**. |
+
+When the agent's number is on a SIP trunk, every mode is a blind transfer, and the Caller ID is used only on Twilio trunks. The trunk also needs the [carrier settings for transfers](#set-up-transfers-on-a-sip-trunk).
+
+### Tips
+
+- **Write numbers with `+` and the country code**, such as `+14155551234`, in the instructions and in what your tools return.
+- **Return the number in a field of its own.** Next to other digits, such as opening hours or a postcode, it may not be recognised.
+- **Extensions aren't dialled.** For a number that needs one, use Transfer Call.
+
+:::warning
+A number counts as yours if it is in the instructions or a tool returns it, even when a caller put it there. Keep fields that callers can fill in, such as form answers, tickets or messages, out of the instructions and out of what your tools return. On an agent with this tool, don't connect your own web search service or a tool that runs code the agent writes.
+:::
+
 ## Send DTMF
 
 Send DTMF presses keypad keys on the call. Use it when the agent calls a phone menu, or has to enter an extension, a PIN or a confirmation digit. Tell the agent in the instructions which keys to press and when.
@@ -139,6 +214,11 @@ Click **Edit** on the tool to set:
 | From Phone Number (Optional) | The number the SMS is sent from. Only numbers that can send SMS are listed. | **Use the agent's bound number (default)**: the number the call uses. |
 | Recipient Phone Number (Optional) | Who gets the SMS: an E.164 number, or a placeholder such as `{{call.customer}}`. | The person on the call. The agent can send to another number if the caller asks. |
 | Message Body (Optional) | The text of the SMS, up to 1,600 characters. Can use placeholders such as `{{variable.NAME}}` and `{{call.agent}}`. | The agent writes the message during the call. |
+
+<figure>
+  <Thumbnail src="/img/agent-voice-tools/send-text.png" alt="Send Text settings" width='80%'/>
+  <figcaption align="center"><i>Send Text with a fixed recipient and message</i></figcaption>
+</figure>
 
 A field you fill in is fixed: the agent can't change it on the call.
 
