@@ -1,10 +1,14 @@
+<!-- source-commit: 35fa14474da89984881b0ab359a2358a20b77d13 -->
 # Repo learnings
 
 ## Gotchas
-- `npm run build` on a fresh `npm install` fails at webpack init — `ValidationError: Progress Plugin ... options object that does not match the API schema`. Cause: npm resolves `webpack ^5.x` to 5.106+, which validates `ProgressPlugin.this.options`, but `webpackbar@5.0.2` (via Docusaurus `LogPlugin`) overwrites `this.options` with non-schema fields. Fix: pin webpack to `5.105.0` (last version without that validation) in `overrides` + `resolutions`.
-- After the webpack fix, the build then fails with `x Unexpected token. Did you mean {'>'} or &gt;?` in several `docs/**.md` files (e.g. `->` inside `<figcaption>`). Cause: the jsLoader is swc-loader (`docusaurus.config.js`), and npm resolves `@swc/core ^1.3.23` to 1.15+, whose JSX parser rejects a bare `>` in JSX text that older swc accepted. Fix: pin `@swc/core` to `1.3.107` (direct dep — must change the dep itself; npm `overrides` refuses to override a direct dependency with `EOVERRIDE`).
-- Build also fails with `"./dist/cytoscape.umd.js" is not exported ... (exports field)` from mermaid→cytoscape. Cause: cytoscape 3.26+ added a restrictive `exports` field; mermaid 9.4.3 imports the umd path directly. Fix: pin `cytoscape` to `3.25.0` in `overrides`/`resolutions`.
-- These three pins are only needed because the committed `package-lock.json` resolves `^` ranges to versions far newer than Docusaurus 2.4.3 expects. Keep them until the site is upgraded.
+- `npm run build` (Docusaurus full site build) is the real test gate — there is no unit test suite. It takes several minutes (~5 min each for client + server); let it run to exit 0.
+- A fresh `npm install && npm run build` fails because the committed `package-lock.json` resolves `^` ranges to versions far newer than this 2023-era Docusaurus 2.4.3 project tolerates. Pin them in `package.json` (`overrides` + `resolutions`) to build:
+  - `webpack` → `5.105.0` (last version without the validation): 5.106+ `ProgressPlugin` validates `this.options`, which `webpackbar@5.0.2` (via Docusaurus `LogPlugin`) overwrites with non-schema fields → `ValidationError: Progress Plugin ... options object that does not match the API schema`.
+  - `@swc/core` devDependency → `1.3.107`: the jsLoader is swc-loader (`docusaurus.config.js`), and `@swc/core` 1.15+ rejects a bare `>` in JSX text (e.g. `->` inside `<figcaption>` in `.md`/`.mdx`) with `Unexpected token. Did you mean {'>'} or &gt;?`; 1.3.x tolerates it. Must change the direct dep itself — npm `overrides` refuses to override a direct dependency with `EOVERRIDE`.
+  - `cytoscape` → `3.25.0`: cytoscape 3.26+ added a restrictive `exports` field that hides `./dist/cytoscape.umd.js`, which mermaid 9.4.3 imports directly → `"./dist/cytoscape.umd.js" is not exported ... (exports field)` during the client bundle.
+  - Keep these pins until the site is upgraded.
 - Heading anchors are slugified: `### Indian numbers (+91)` becomes `#indian-numbers-91` (the `+`/`()` are dropped). For an in-page link, pin an explicit id with `{#my-anchor}`.
-- `onBrokenLinks: warn` (not throw) — a dead link still exits 0. Grep the build log for `linking to` / `Broken link` to catch regressions.
-- `.wip`-suffixed files are excluded from the build and won't render.
+- `onBrokenLinks: warn` (not throw) — broken links / markdown / duplicate routes are warnings, so a green build can still hide a bad cross-doc link. Grep the build log for `linking to` / `Broken link` to catch regressions, especially when you touch `/agents/...` paths.
+- `.md.wip` / `.mdx.wip` / `.wip` files are excluded from the build and never render — don't rely on editing one to change the live site.
+- Agents docs live under `docs-agents/` served at `/agents`; internal links must be absolute `/agents/voice-agent/...` (not relative), matching the existing pages.
