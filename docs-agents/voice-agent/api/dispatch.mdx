@@ -17,6 +17,7 @@ The Outbound Call Dispatch API queues one or more outbound calls from a voice ag
 
 - Place outbound calls programmatically from your backend, CRM, or scheduler.
 - Dial a list of numbers in one request and track them as a single batch.
+- Schedule a batch to dial at a set time, and move or cancel it before then — see [Scheduled dispatches](#scheduled-dispatches).
 - Retry safely with an idempotency key so duplicate requests don't dispatch twice.
 
 ## Prerequisites
@@ -63,7 +64,7 @@ A missing, invalid, disabled, expired, scope-mismatched, or agent-denied key fai
 | `source_phone_number` | string | No | The number to dial **from**, in E.164. Any active phone number in your workspace — it does not have to be one this agent is configured with. Omit it to use the outbound FROM number of the version the calls run (published, or the draft's). |
 | `agent_version` | string | No | `published` (default) or `draft`. `draft` runs the agent's current unpublished configuration — see [Calling with the draft](#calling-with-the-draft) |
 | `agent_overrides` | object | No | Per-call changes to the agent's configuration, for these calls only — see [Agent overrides](#agent-overrides) |
-| `schedule_plan` | string | No | When to dial the batch, as an ISO 8601 date-time with a UTC offset or `Z` (e.g. `2026-12-05T10:30:00+05:30`). Omit it to dial now. It must be at least **10 seconds** and at most **30 days** ahead; a time without an offset is a `422`, and a time outside that range, or a schedule with `agent_version: "draft"`, is a `400`. Send the time as `schedule_plan`: a `scheduled_at` field is a `422`, not ignored. See [Scheduled dispatches](#scheduled-dispatches) |
+| `schedule_plan` | string | No | When to dial the batch, as an ISO 8601 date-time with a UTC offset or `Z` (e.g. `2026-12-05T10:30:00+05:30`). Omit it to dial now. It must be at least **10 seconds** and at most **30 days** ahead; a time without an offset is a `422`, and a time outside that range, or a schedule with `agent_version: "draft"`, is a `400`. Responses return this time, in UTC, as `scheduled_at`. See [Scheduled dispatches](#scheduled-dispatches) |
 | `metadata` | object | No | Free-form key/value pairs for your own correlation, echoed back in webhooks. Up to **8 KB** as JSON. Keys the platform uses for its own routing (`batch_id`, `dispatch_index`, `dispatch_attempt`, `dynamic_variables`, `campaign_uuid`, `campaign_row_index`, `campaign_fields`, `is_alternate_number`) are dropped. |
 
 Any other top-level field is **ignored, not rejected**, and named in the response's `ignored_fields` — check it to catch a misspelt field name.
@@ -296,7 +297,7 @@ A test call is a real, billed call, recorded like any other. Dial a phone you ca
 
 ### Body
 
-The body is dispatch's, with two differences:
+The body is dispatch's, with these differences:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -304,6 +305,7 @@ The body is dispatch's, with two differences:
 | `destination_phonenumber` | string | Yes | **One** number in E.164. A list is a `422` |
 | `source_phone_number`, `agent_overrides`, `metadata` | | No | As on [dispatch](#create-a-dispatch). `agent_overrides` apply on top of the draft. Without `source_phone_number`, the call dials from the draft's outbound number, as in [Calling with the draft](#calling-with-the-draft) |
 | `agent_version` | | — | Not a field here. Sending it, with any value, is a `422` |
+| `schedule_plan` | | — | Not a field here: a test call dials now. Sending it is a `422`. To schedule calls, use [dispatch](#scheduled-dispatches) |
 
 ```bash
 curl -X POST https://<your-dronahq-host>/voice/outbound/test_call \
@@ -327,6 +329,7 @@ curl -X POST https://<your-dronahq-host>/voice/outbound/test_call \
   "ignored_variables": [],
   "calls": [ { "index": 0, "phone_number": "+14155551234" } ],
   "status_url": "/voice/outbound/dispatch/f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a",
+  "scheduled_at": null,
   "agent_version": "draft"
 }
 ```
@@ -407,7 +410,7 @@ Timestamps are UTC, in ISO 8601 with a `+00:00` offset and usually microseconds.
 | `dispatch_id`, `agent_id`, `created_at` | The batch, its voice agent, and when it was accepted |
 | `scheduled_at` | When the calls dial, for a dispatch sent with `schedule_plan`. `null` on one that dialed at once |
 | `schedule_state` | For a scheduled dispatch: `pending` (waiting for its time), `fired` (its calls were released to dial), `missed` (it couldn't start within 15 minutes of its time, so nothing dialed and its calls failed with `SCHEDULE_MISSED`) or `cancelled` (every call was cancelled before its time). `null` on one that dialed at once |
-| `fired_at` | When a scheduled dispatch left `pending`. `null` until then |
+| `fired_at` | When a scheduled dispatch left `pending`: when it fired, was missed, or had its last waiting call cancelled. `null` until then |
 | `total` | Calls in the batch |
 | `scheduled`, `queued`, `dialing`, `answered`, `unanswered`, `failed`, `retrying`, `cancelled` | How many calls are in each [status](#call-status-values) |
 | `completed` | Calls that have ended: `answered + unanswered` |
@@ -437,14 +440,14 @@ While a dispatched call is live, live call control's `GET` also shows which API 
 
 | Status | Meaning |
 |---|---|
-| `scheduled` | Waiting for the dispatch's `scheduled_at`. Only a dispatch sent with `schedule_plan` has it. At that time the call moves to `queued` |
+| `scheduled` | Waiting for the dispatch's `scheduled_at`. Only a dispatch sent with `schedule_plan` has it. At that time the call moves to `queued` — or to `failed` with `SCHEDULE_MISSED` if the dispatch was [missed](#scheduled-dispatches) |
 | `queued` | Waiting for a free concurrency slot; not dialed yet — see [Limits](#limits) |
 | `dialing` | The call is being placed, ringing, or in conversation — it hasn't ended |
 | `answered` | A person picked up, and the call has ended |
 | `unanswered` | The call ended without a person picking up — no answer, busy, voicemail, or a carrier failure after dialing |
-| `failed` | The call couldn't be placed, never got a free concurrency slot, or no end-of-call signal arrived; `error_code` and `error_message` describe why |
+| `failed` | The call couldn't be placed, never got a free concurrency slot, no end-of-call signal arrived, or its scheduled dispatch was missed; `error_code` and `error_message` describe why |
 | `retrying` | The call failed before it was placed and will be retried (subject to the retry budget) |
-| `cancelled` | Stopped with [Cancel calls](#cancel-calls) before it dialed. A call cancelled while `queued` has no `call_id`, no call log and no webhook. One cancelled while `retrying` keeps the `call_id` of its last failed attempt |
+| `cancelled` | Stopped with [Cancel calls](#cancel-calls) before it dialed. A call cancelled while `scheduled` or `queued` has no `call_id`, no call log and no webhook. One cancelled while `retrying` keeps the `call_id` of its last failed attempt |
 
 Voicemail counts as `unanswered`: a machine picked up, not a person. For the detailed outcome, transcript and recording of a call, use its `call_id` with the [Call Data API](/agents/voice-agent/api/calls), once its record is written — see [When the Call Data API has the call](#call-fields).
 
@@ -509,7 +512,7 @@ Every call you asked about, with what happened to it. `cancelled` counts the cal
 }
 ```
 
-- **`call_id` is the one the status response shows.** `null` for a call cancelled while `queued`; the last failed attempt's for one cancelled while `retrying`.
+- **`call_id` is the one the status response shows.** `null` for a call cancelled while `scheduled` or `queued`; the last failed attempt's for one cancelled while `retrying`.
 - **Cancelling twice is not an error.** A call cancelled earlier comes back with `cancelled: true` and `detail: "Already cancelled."`, and isn't counted again.
 - **Nothing cancellable → `409`.** If none of the calls could be cancelled — they had all dialed or ended — the response is `409`, with `detail.error: "nothing_to_cancel"`, a `detail.message`, and the same per-call list in `detail.calls`.
 - **A cancel and a dial can't both win.** If a call starts dialing at the moment you cancel it, exactly one of the two happens, and the response tells you which.
@@ -520,12 +523,44 @@ Every call you asked about, with what happened to it. `cancelled` counts the cal
 
 Send `schedule_plan` on [create](#create-a-dispatch) to dial the batch later instead of now.
 
-- Nothing dials until then. The calls wait as `scheduled`, and the `202` gives the time, in UTC, as `scheduled_at`.
-- At that time the calls move to `queued` and dial as any dispatch does, within the [limits](#limits).
-- They run the version of the agent that is published when they dial, not the one that was published when you scheduled them.
+```bash
+curl -X POST https://<your-dronahq-host>/voice/outbound/dispatch \
+  -H "api-key: sk_your-generated-secret-here" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: renewals-2026-12-05" \
+  -d '{
+    "agent_id": "<voice-agent-uuid>",
+    "destination_phonenumber": ["+14155551234", "+919876543210"],
+    "schedule_plan": "2026-12-05T10:30:00+05:30"
+  }'
+```
+
+The `202` is the usual [create response](#response--202-accepted), with the time converted to UTC in `scheduled_at`:
+
+```json
+{
+  "dispatch_id": "f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a",
+  "accepted": 2,
+  "duplicates_removed": 0,
+  "ignored_overrides": [],
+  "ignored_fields": [],
+  "ignored_variables": [],
+  "calls": [
+    { "index": 0, "phone_number": "+14155551234" },
+    { "index": 1, "phone_number": "+919876543210" }
+  ],
+  "status_url": "/voice/outbound/dispatch/f0c1a3f2-9e1c-4b21-9b8b-5a9c0f0a1e3a",
+  "scheduled_at": "2026-12-05T05:00:00+00:00"
+}
+```
+
+- Nothing dials until then. [Get batch status](#get-batch-status) shows `schedule_state: "pending"`, and every call waits as `scheduled`.
+- `schedule_plan` must be at least **10 seconds** and at most **30 days** ahead. A time in the past, or "now", is a `400`, not a call placed at once: leave `schedule_plan` out to dial now.
+- At that time the calls move to `queued` and dial as any dispatch does, within the [limits](#limits). Their wait for a free slot starts then.
+- They run the version of the agent that is published when they dial, not the one that was published when you scheduled them. The rest of the request is checked when you send it: the agent must be published then, and `dynamic_variables` names are checked against that version.
 - If the calls can't start within 15 minutes of their time, nothing dials: `schedule_state` becomes `missed` and each call fails with `SCHEDULE_MISSED`. Dispatch them again.
-- [Cancel calls](#cancel-calls) stops some or all of them before their time.
-- [Test calls](#place-a-test-call) and `agent_version: "draft"` can't be scheduled.
+- [Cancel calls](#cancel-calls) stops some or all of them before their time; the rest still dial at the time. To change anything other than the time, cancel the dispatch and send a new one.
+- [Test calls](#place-a-test-call) can't be scheduled (`422`), and neither can `agent_version: "draft"` (`400`): the draft could change before the calls dial.
 - In the app, the agent's **Scheduled Calls** tab lists these dispatches and their results — see [Scheduled Calls](/agents/voice-agent/builder/scheduled-calls).
 
 ### Reschedule a dispatch
@@ -597,7 +632,9 @@ Send `Idempotency-Key: <your-string>` on the create request to make retries safe
 | After the original request failed | Processed as a new request |
 | With a different body | `422` with `detail.error: "idempotency_key_reused"`. Nothing is dialed |
 
-Fields dispatch ignores, and the formatting of the numbers, don't make a body different.
+Fields dispatch ignores, and the formatting of the numbers, don't make a body different. Neither does the offset a `schedule_plan` is written in: `2026-12-05T10:30:00+05:30` and `2026-12-05T05:00:00Z` are the same time, but a different time is a different body.
+
+A replay of a [scheduled dispatch](#scheduled-dispatches) is answered even after its time has passed, and its `scheduled_at` is the dispatch's current time — the new one if it was [rescheduled](#reschedule-a-dispatch).
 
 ## Limits
 
@@ -606,11 +643,11 @@ Fields dispatch ignores, and the formatting of the numbers, don't make a body di
 | Numbers per request | **500** | Counted after duplicates are removed. Requests exceeding this fail with `400`. |
 | `metadata` size | **8 KB** | As JSON. Larger requests fail with `422`. |
 | Concurrent calls | **3** per workspace | Shared with [test calls](#place-a-test-call) and outbound test calls placed from the app. A call holds its slot until it ends; beyond this, calls stay `queued`. |
-| Wait for a free slot | **5 minutes** | Per call, from when the batch is accepted (or from its retry). A call still waiting then fails with `QUEUE_QUEUE_TIMEOUT`. |
+| Wait for a free slot | **5 minutes** | Per call, from when the batch is accepted — for a [scheduled dispatch](#scheduled-dispatches), from its time — or from its retry. A call still waiting then fails with `QUEUE_QUEUE_TIMEOUT`. |
 | Calls waiting for a slot | **500** per workspace | Beyond this, a call fails at once with `QUEUE_QUEUE_FULL`. |
 | Attempts per call | **3** | In total, so up to 2 retries, a few seconds apart. Only for retriable failures (see below). |
 
-Every call in a batch starts waiting for a slot as soon as the batch is accepted. If your workspace can't dial the whole batch within the wait, the calls left over fail with `QUEUE_QUEUE_TIMEOUT` — send smaller batches, or raise the limits.
+Every call in a batch starts waiting for a slot as soon as the batch is accepted, or, for a scheduled dispatch, as soon as its time comes. If your workspace can't dial the whole batch within the wait, the calls left over fail with `QUEUE_QUEUE_TIMEOUT` — send smaller batches, or raise the limits.
 
 Concurrent calls (the **Public API** share), queue size and queue timeout are workspace settings under [Concurrency Management](/agents/voice-agent/concurrency#overflow-queue). The other defaults are operator-configurable; check with your administrator if you need them tuned.
 
@@ -639,19 +676,19 @@ Every error body is `{"detail": ...}`. `detail` is a string, except:
 | `400` | A reschedule to a time less than 2 minutes from now, or more than 30 days ahead | Pick a later or nearer time |
 | `400` | The list's `status` is not `scheduled` | Leave `status` out, or send `scheduled` |
 | `401` / `403` | Auth failure on the API key | A missing or unknown key is a `401` and isn't logged. Otherwise see the error-code chip in [Request Logs](/agents/developer/request-logs) (`disabled`, `expired`, `scope_denied`, `agent_denied`). An `agent_id` that doesn't exist in your workspace, or a `dispatch_id` from another workspace, is also `403 agent_denied` |
-| `404` | No batch with this `dispatch_id`, on the status, cancel or reschedule endpoint | Double-check the UUID. Batches are kept for 30 days |
+| `404` | No batch with this `dispatch_id`, on the status, cancel or reschedule endpoint | Double-check the UUID. Batches are kept for 30 days — a scheduled one, 30 days from its `scheduled_at` |
 | `409` | A request with this `Idempotency-Key` is still being accepted | Retry after `Retry-After` seconds — see [Idempotency](#idempotency) |
 | `409` | Cancel found nothing to cancel — every call had dialed or ended | End a live call with `end_call` through [live call control](./live-control.mdx) |
 | `409` | `not_reschedulable` — the dispatch isn't waiting for its time any more | Read `detail.message`. Dispatch the calls again if needed |
 | `409` | `about_to_fire` — the dispatch fires within 2 minutes | Cancel it, then dispatch again |
-| `503` | A scheduled dispatch couldn't be scheduled, or rescheduled. A failed create dials nothing; a failed reschedule keeps the original time | Retry |
+| `503` | A scheduled dispatch couldn't be scheduled, or rescheduled, or scheduling isn't available on this deployment. A failed create dials nothing; a failed reschedule keeps the original time | Retry, or leave `schedule_plan` out to dial now |
 | `422` | A number that isn't valid E.164, an empty number list, `metadata` larger than 8 KB, an `agent_version` other than `published` or `draft`, or an `Idempotency-Key` longer than 255 characters | Fix the field named in `detail` |
 | `422` | `idempotency_key_reused` — this `Idempotency-Key` was already used with a different body, or on the other route (dispatch or test call) | Use a new key for a new request |
-| `422` | A test call with a list of numbers, or with `agent_version` | Send one number as a string. For the published version, use dispatch |
+| `422` | A test call with a list of numbers, or with `agent_version` or `schedule_plan` | Send one number as a string. For the published version, or to schedule calls, use dispatch |
 | `429` | A test call when every concurrent call of the workspace is in use. Nothing was placed | Retry after `Retry-After` seconds |
 | `503` | A test call when the free calls couldn't be checked. Nothing was placed | Retry |
 | `422` | Cancel body has an unknown field, or an empty / non-list `indexes` | Send `{"indexes": [..]}`, or no body to cancel all |
-| `422` | A `schedule_plan` without a UTC offset, a `scheduled_at` field on create, or a reschedule body with a field other than `schedule_plan` | Send `schedule_plan` with an offset, such as `+05:30` or `Z` |
+| `422` | A `schedule_plan` that isn't an ISO 8601 date-time string with a UTC offset (a time without one, or a Unix timestamp), or a reschedule body with a field other than `schedule_plan` | Send `schedule_plan` as a string with an offset, such as `+05:30` or `Z` |
 
 ### Per-call error codes
 
