@@ -2,6 +2,7 @@
 # Repo learnings
 
 ## Gotchas
+- The /agents-changelog route 301-redirects to the trailing-slash URL and renders its cards client-side from static/files/agents-changelog.json; the a11y snapshot exposes only the heading and curl returns a card-less shell, so verify changelog content from a rendered screenshot/video frame, not snapshot or curl.
 - `npm run build` (Docusaurus full site build) is the real test gate — there is no unit test suite. It takes several minutes (~5 min each for client + server); let it run to exit 0.
 - A fresh `npm install && npm run build` fails because the committed `package-lock.json` resolves `^` ranges to versions far newer than this 2023-era Docusaurus 2.4.3 project tolerates. Pin them in `package.json` (`overrides` + `resolutions`) to build:
   - `webpack` → `5.105.0` (last version without the validation): 5.106+ `ProgressPlugin` validates `this.options`, which `webpackbar@5.0.2` (via Docusaurus `LogPlugin`) overwrites with non-schema fields → `ValidationError: Progress Plugin ... options object that does not match the API schema`.
