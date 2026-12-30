@@ -253,7 +253,7 @@ curl -X PATCH https://<your-dronahq-host>/voice/sip_trunks/9f3c2a71-5d4e-4b8a-a6
 | Field | Description |
 |---|---|
 | `changed` | The fields this request changed. Empty when everything sent was already that, and then nothing is saved. `auth_password` is listed whenever one is sent |
-| `synced` | `true` when the telephony service took the change. `false` when no number uses the trunk yet, so the change was only saved, and also when `changed` is empty |
+| `synced` | `true` when at least one number took the change. `false` when no number uses the trunk yet, when only `inbound_allowed_addresses` changed and no number on the trunk is set up for incoming calls, or when `changed` is empty. The change is saved either way |
 | `warnings` | What still needs your attention although the change is saved, such as a number whose agent must be published again, or a SIP address that changed. Empty when there is nothing to do |
 | `sip_trunk` | The trunk now, in the shape of an item of [List trunks](#list-trunks) |
 
