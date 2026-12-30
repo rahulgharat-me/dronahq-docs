@@ -57,6 +57,9 @@
     "swc-loader": "^0.2.3",
     "typescript": "^4.7.4"
   },
+  "resolutions": {
+    "webpack": "5.106.1"
+  },
   "browserslist": {
     "production": [
       ">0.5%",

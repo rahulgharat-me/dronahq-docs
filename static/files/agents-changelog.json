@@ -1,5 +1,31 @@
 [
   {
+    "timestamp": 1798620046444,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added inbound calling on SIP numbers, so a call to a SIP number reaches the published voice agent linked to it with two-way audio.",
+          "Added inbound settings in Call Configuration to link a SIP number to an agent for incoming calls.",
+          "Added carrier IP allow-listing on SIP trunks, so only calls from your carrier's addresses are accepted."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced live call control to end or cancel a call while it is still initiating or ringing, including turning away an inbound call on your own SIP trunk before it is answered."
+        ]
+      }
+    ]
+  },
+  {
     "timestamp": 1798093800000,
     "tags": [
       "Agents",
