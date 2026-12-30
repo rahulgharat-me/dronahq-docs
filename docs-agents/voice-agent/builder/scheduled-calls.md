@@ -15,10 +15,10 @@ The tab has two lists:
 
 | Tab | What it shows |
 |-----|---------------|
-| Scheduled | Dispatches still waiting for their time, soonest first |
-| All | Every scheduled dispatch, before and after its time, latest first |
+| Scheduled | Dispatches still waiting for their time. **Soonest first**: the one that dials next is at the top |
+| All | Every scheduled dispatch, before and after its time. **Latest first**: the latest scheduled time is at the top |
 
-Times are shown in the agent's **Timezone**, or in your browser's time zone when the agent has none. Search by Dispatch ID or by phone number. The list doesn't update on its own, so reload it to see changes.
+Times are shown in the agent's **Timezone**, or in your browser's time zone when the agent has none; the zone in use is shown beside the tabs. Search by Dispatch ID or by phone number. The list doesn't update on its own: use the refresh button beside the search box to see changes. A dispatch is kept for 30 days after its scheduled time, then leaves both lists.
 
 | Column | What it shows |
 |--------|---------------|
@@ -33,8 +33,8 @@ Times are shown in the agent's **Timezone**, or in your browser's time zone when
 | Status | Meaning |
 |--------|---------|
 | Scheduled | Waiting for its time |
-| Overdue | Its time passed more than 15 minutes ago and the calls never started. They won't dial: dispatch these numbers again |
-| In Progress | Its time came, and some calls are still dialing or live |
+| Overdue | Its time passed more than 15 minutes ago and the calls never started. They won't dial: dispatch these numbers again. It stays under Scheduled until you [cancel](/agents/voice-agent/api/dispatch#cancel-calls) it with the API |
+| In Progress | Its time came, and some calls are still waiting for a free slot, dialing or live |
 | Completed | Every number has a result |
 | Missed | It started more than 15 minutes late, so nothing dialed. Each number failed with `SCHEDULE_MISSED` |
 | Cancelled | Every call was cancelled before its time |
@@ -45,12 +45,14 @@ Click a row to open the dispatch. The page shows its status with a short note (f
 
 | Tile | What it counts |
 |------|----------------|
-| Total Numbers | Every number in the dispatch |
-| Picked Up Calls | Calls someone answered. A call counts here as soon as it's answered |
-| Unanswered Calls | Calls that ended without anyone answering |
-| Voicemail Calls | Calls that reached voicemail |
-| Failed Calls | Calls that couldn't be placed |
+| Total Numbers | Every number in the dispatch, after duplicates were dropped |
+| Picked Up Calls | Calls that were answered. A call counts here as soon as it's picked up. An answering machine counts here too until the call ends, then moves to Voicemail Calls |
+| Unanswered Calls | Calls that rang but nobody picked up: no answer or busy |
+| Voicemail Calls | Calls an answering machine took |
+| Failed Calls | Calls that were dialed but failed, such as a carrier rejection |
 
-Apart from Picked Up Calls, a number counts in a tile only once its call has ended and shows in Call Logs. While calls are waiting, ringing or just ended, the tiles don't add up to the total.
+Apart from Picked Up Calls, a number counts in a tile only once its call has ended and shows in Call Logs. A number that never dialed — still waiting, cancelled, or missed — counts only in Total Numbers. So while calls are waiting, ringing or just ended, or when some were cancelled or missed, the tiles don't add up to the total.
 
-Below the tiles, the dispatch's calls are listed with the same columns as [Call Logs](/agents/voice-agent/builder/call-logs). Each call appears once it ends; an answered call takes a few minutes. Click a call to open its details. While the dispatch is still changing, the page refreshes every 10 seconds.
+Below the tiles, the dispatch's calls are listed with the same columns as [Call Logs](/agents/voice-agent/builder/call-logs). Each call appears once it ends; an answered call takes a few minutes. Click a call to open its details. From the dispatch's time until every call has a final status, the page refreshes every 10 seconds. The last calls can reach Call Logs after that: use the refresh button to bring them in.
+
+The **API** button on this page shows the requests for this dispatch — its status, reschedule and cancel — and live call control while its calls can still be live.
