@@ -1,5 +1,32 @@
 [
   {
+    "timestamp": 1798639472192,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added inbound calling on SIP trunks so a voice agent can answer calls to your SIP trunk number.",
+          "Added a carrier IP allow list on each SIP trunk so DronaHQ accepts incoming calls only from the addresses you list.",
+          "Added a TLS transport option for SIP trunks to support carriers that encrypt their calls.",
+          "Added the ability to move a Twilio or Vobiz number onto a SIP trunk so it can receive calls."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced call capacity so incoming SIP calls draw from the Public API share of your concurrency."
+        ]
+      }
+    ]
+  },
+  {
     "timestamp": 1798093800000,
     "tags": [
       "Agents",

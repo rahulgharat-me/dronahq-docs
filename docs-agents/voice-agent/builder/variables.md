@@ -50,16 +50,16 @@ You can also use details of the call in progress, such as the caller's phone num
 
 | Placeholder | Value |
 |-------------|-------|
-| `{{call.customer}}` | The other person's phone number. On an outbound call it's the number dialled; on an inbound call it's the caller. |
+| `{{call.customer}}` | The other person's phone number. On an outbound call it's the number dialled; on an inbound call it's the caller. Blank when a SIP caller hides their number. |
 | `{{call.agent}}` | The agent's phone number on this call. |
 | `{{call.direction}}` | `inbound`, `outbound` or `web`. |
 | `{{call.datasource.COLUMN}}` | A column of the caller's record in the agent's [data source](/agents/voice-agent/telephony/inbound-calls#use-the-record-in-your-text). Inbound calls only. |
 | `{{current_user.call_id}}` | The ID of this call. Works in tool fields only. To act on the call while it runs, see [Live Call Control](/agents/voice-agent/api/live-control). |
 
-The `{{call.…}}` placeholders work in every field listed in [Use a Variable](#use-a-variable), and also in the speech recovery lines, the inactivity message, and a skill's trigger, goal and exit condition.
+The `{{call.…}}` placeholders resolve everywhere a `{{variable.NAME}}` does — the greeting, the instructions, tools and webhooks (every field listed in [Use a Variable](#use-a-variable)) — and also in a skill's trigger, goal and exit condition, the speech recovery lines, and the inactivity message.
 
 :::note
-Web calls, including the **Playground**, have no phone numbers, so `{{call.customer}}` and `{{call.agent}}` are blank there. To hear them filled in, make a phone call to or from the agent.
+Web calls, including the **Playground**, have no phone numbers, so `{{call.customer}}` and `{{call.agent}}` are blank there. `{{call.customer}}` is also blank when a SIP caller hides their number. To hear them filled in, make a phone call to or from the agent.
 :::
 
 ## Set a Value for Each Call

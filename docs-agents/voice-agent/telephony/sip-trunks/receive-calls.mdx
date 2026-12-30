@@ -22,12 +22,22 @@ Common uses:
 
 ## Step 1: Add your carrier's IP addresses
 
-DronaHQ only accepts calls from the addresses you list here.
+These are the addresses your carrier sends calls from. They are **required to receive calls** — they are not needed to make calls, so an outbound-only trunk works without them. DronaHQ refuses any call from an address that isn't on this list.
 
 1. Go to **Voice → Phone Number / SIP** and open the **SIP Trunks** tab.
-2. In your trunk's **Carrier IPs** column, click **Add IPs**.
-3. Click **Add Twilio's addresses** or **Add Plivo's addresses**. For another carrier, enter the SIP signalling addresses from its documentation, one per line.
+2. In your trunk's **Carrier IPs** column, click **Add IPs** (or **Edit** the trunk).
+3. Click **Add Twilio's addresses** or **Add Plivo's addresses** to fill in that carrier's published list. For any other carrier, enter every address it lists for SIP signalling, one per line.
 4. Click **Save & Sync**.
+
+Each entry is a single IPv4 or IPv6 address, or a range such as `203.0.113.0/24` — no wider than `/16` (for IPv6, `/32`). You can list at most **50**.
+
+:::info Re-publish after the first addresses
+After you add a trunk's **first** carrier IPs, publish the agent again (Step 2) for calls to start. Later changes to the list apply within seconds. The saved list doesn't follow the carrier — if it adds an address, add it here too.
+:::
+
+:::note
+Twilio's private connections (hosts with `-ix`) send calls from different addresses, so there's no one-click button for them — enter those addresses by hand.
+:::
 
 
 ## Step 2: Link the number and publish
@@ -43,7 +53,12 @@ Publish before you change anything at your carrier. Until then, DronaHQ refuses 
 
 ## Step 3: Point your carrier to DronaHQ
 
-On the **SIP Trunks** tab, copy the **SIP address for incoming calls**. It looks like `sip:your-project.sip.example.com;transport=tcp`. If you see more than one, use the one labelled for your trunk's transport and your number.
+On the **SIP Trunks** tab, copy the **SIP address for incoming calls** shown above the list. Every number on your trunks uses the **same** address. Only its ending changes, with the trunk's transport:
+
+- `;transport=tcp` for most trunks — e.g. `sip:your-project.sip.example.com;transport=tcp`
+- `;transport=tls` when the trunk uses TLS (Twilio's **Secure Trunking** needs this)
+
+If your administrator has set up a separate India address for `+91` numbers, the tab shows **two** addresses, each labelled with the numbers it serves. Use the India one at your carrier for your `+91` numbers — see [Indian numbers (+91)](#indian-numbers) below.
 
 <Tabs>
 <TabItem value="twilio" label="Twilio" default>
@@ -77,6 +92,15 @@ Open your number's settings for incoming calls. If there is one field, paste the
 
 </TabItem>
 </Tabs>
+
+### Indian numbers (+91) {#indian-numbers}
+
+`+91` numbers use the **same** SIP address as all others — nothing extra is needed. Calls are handled in the region closest to your carrier.
+
+Two things can still need attention:
+
+- **On Plivo**, your organization must be in the **India** data region. You choose the region when you create the organization and can't change it later, but you can create a new organization in that region under the same login.
+- If your carrier refuses calls to `+91` numbers while nothing is down (on Plivo, hangup code `4590`), your administrator can configure a separate **India SIP address**. The **SIP Trunks** tab then shows two addresses — use the India one at your carrier for your `+91` numbers.
 
 Now call the number. The agent answers, and the call appears in [Call Logs](/agents/voice-agent/builder/call-logs).
 

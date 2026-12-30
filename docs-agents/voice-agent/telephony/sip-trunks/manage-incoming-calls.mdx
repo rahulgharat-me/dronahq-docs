@@ -8,6 +8,19 @@ title: "Manage Incoming Calls"
 For numbers that are already set up. To set one up, see [Receive Calls](/agents/voice-agent/telephony/sip-trunks/receive-calls).
 
 
+## What a Caller Gets
+
+DronaHQ never plays a message to a call it turns away — your carrier decides what the caller hears.
+
+| Case | What happens |
+|---|---|
+| The number isn't set up, or the call comes from an address not on the trunk's **Carrier IPs** list | Refused before it reaches DronaHQ; never appears in Call Logs |
+| The number is deleted or not linked, or the agent isn't published | Ended without being answered |
+| A blocked caller (agent accepts [known callers](/agents/voice-agent/telephony/inbound-calls#allow-only-known-callers) only) | Not answered; Call Logs shows `caller-not-allowed` |
+| No free call slot | Not answered; Call Logs shows `concurrency-limit` |
+| The agent can't be started | Not answered; Call Logs shows `transport-error` |
+
+
 ## Why a Call Failed
 
 DronaHQ doesn't answer the calls it turns away, and plays no message. Look the call up in [Call Logs](/agents/voice-agent/builder/call-logs):
@@ -20,22 +33,24 @@ DronaHQ doesn't answer the calls it turns away, and plays no message. Look the c
 | `carrier-hangup` on every call, right after the agent answers | Your carrier encrypts its calls, but the trunk in DronaHQ uses UDP or TCP. On Twilio, this happens when **Secure Trunking** is on | Set the trunk's **Transport** to **TLS**. See [Switch a trunk to TLS](#switch-a-trunk-to-or-from-tls) |
 | `transport-error` | The agent couldn't be started | Call again. If it keeps happening, contact DronaHQ support |
 
-If Plivo refuses calls to a `+91` number with hangup code `4590`, check that your Plivo organization is in the India data region.
+If Plivo refuses calls to a `+91` number with hangup code `4590`, check that your Plivo organization is in the **India** data region. If it is and calls still fail, ask your administrator to set up a separate [India SIP address](/agents/voice-agent/telephony/sip-trunks/receive-calls#indian-numbers).
 
 
 ## Call Capacity
 
-Incoming SIP calls use the **Public API** share of your [call capacity](/agents/voice-agent/concurrency#split-capacity-between-channels). When it is full, new calls are turned away; they don't wait in the queue. If you expect many calls at once, raise that share.
+Incoming SIP calls use the **Public API** share of your [call capacity](/agents/voice-agent/concurrency#split-capacity-between-channels). When it is full, new calls are turned away; they don't wait in the queue. A large batch of Public API calls can fill the same share and turn callers away, so raise it if you expect both at once.
+
+Credits are **not** checked before an incoming call — a call is answered even when your balance is empty.
 
 
 ## Switch a Trunk to or from TLS
 
 The end of the SIP address changes, so your carrier needs the new one.
 
-- **To TLS:** change the trunk's **Transport** in DronaHQ first. Then enter the new address at your carrier and turn on encryption there.
-- **From TLS:** do it the other way round, carrier first.
+- **To TLS:** change the trunk's **Transport** in DronaHQ first. Then enter the new address (ending in `;transport=tls`) at your carrier and turn encryption on — on Twilio this is **Secure Trunking**.
+- **From TLS:** do it the other way round — at your carrier first, enter the address ending in `;transport=tcp` and turn encryption off, then change the trunk's **Transport** in DronaHQ. Done in the wrong order, the calls your carrier encrypts fail in between.
 
-Make both changes right after each other, with no campaign running. Outbound calls on the trunk fail in between. On Twilio, the encryption setting is called **Secure Trunking**.
+On Twilio, the trunk's **outbound** calls fail between the two changes, whichever comes first. Make them right after each other, with no campaign running.
 
 
 ## Move a Twilio or Vobiz Number to a SIP Trunk
@@ -55,5 +70,15 @@ SIP trunk numbers can't send SMS or detect answering machines. If your agent nee
 
 ## Stop Answering Calls
 
-- **To stop answering**, unlink the number under **Inbound Settings** and publish the agent.
-- **To delete the number**, first remove DronaHQ's SIP address from it at your carrier. Otherwise its calls still come to DronaHQ and are refused.
+- **To stop answering**, unlink the number under **Inbound Settings** and publish the agent. Its calls stop at the next publish; the call setup stays in place until you delete the number or clear its trunk's **Carrier IPs** list.
+- **To delete the number**, first remove DronaHQ's SIP address from it at your carrier. Otherwise its calls still come to DronaHQ, where no agent answers them, and are refused.
+
+
+## Known Limits
+
+- A call from an address that isn't on the trunk's **Carrier IPs** list is refused before it reaches DronaHQ, so it never shows in Call Logs. A wrong or incomplete list blocks real callers with no visible sign.
+- Credits aren't checked before an incoming call.
+- The **Carrier IPs** list can't be cleared while an agent answers calls on one of the trunk's numbers — take the number out of the agent's **Inbound Settings** and publish first.
+- SIP trunk numbers can't send SMS or detect answering machines.
+- If LiveKit's India region is down, calls to `+91` numbers can fail — carriers may refuse to route them to a server outside India.
+- A number can receive calls in only one workspace. Separate environments that share one setup clash the same way.

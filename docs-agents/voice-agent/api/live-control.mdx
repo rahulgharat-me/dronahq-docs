@@ -109,18 +109,22 @@ Once the call has ended, `created_by` reads `{"kind": "unknown", "id": null}` an
 | `status` | Meaning |
 |---|---|
 | `initiating` | The call is being set up. The agent hasn't joined yet or, on an outbound call, the callee's leg hasn't connected |
-| `ringing` | Outbound only, on carriers that report ringing: the callee's phone is ringing. Other outbound calls go straight from `initiating` to `in_progress` |
+| `ringing` | The callee's phone is ringing on an outbound call (on carriers that report it), or the caller hears ringing on an inbound call on your own SIP trunk, while the agent gets ready. Other outbound calls go straight from `initiating` to `in_progress` |
 | `in_progress` | The agent and the other party are both on the call |
 | `ended` | The call is over. `ended_at` and `ended_reason` can still be `null` for a moment after it ends |
 
-Outbound calls go `initiating` → `ringing` → `in_progress` → `ended`. Inbound and web calls skip `ringing`.
+Outbound calls, and inbound calls on your own SIP trunk, go `initiating` → `ringing` → `in_progress` → `ended`. Other inbound calls and web calls skip `ringing`.
+
+:::note Inbound calls on your own SIP trunk pass through `ringing`
+Such a call is `initiating` until the agent joins it, `ringing` while the agent gets ready, and `in_progress` once the caller is connected. Until then the only command it accepts is `end_call`, which turns the caller away before they are connected.
+:::
 
 Which commands each call accepts, by status:
 
 | Command | `outbound` | `inbound` | `web` |
 |---|---|---|---|
 | `say`, `add_context` | `in_progress` | `in_progress` | `in_progress` |
-| `end_call` | `initiating`, `ringing`, `in_progress` | `initiating`, `in_progress` | `initiating`, `in_progress` |
+| `end_call` | `initiating`, `ringing`, `in_progress` | `initiating`, `ringing`, `in_progress` | `initiating`, `in_progress` |
 | `transfer` | `in_progress` | `in_progress` | never |
 | `assistant_control` | never | never | `in_progress` |
 | `ping` | any status except `ended` | any status except `ended` | any status except `ended` |
@@ -272,6 +276,12 @@ curl -X POST https://<your-dronahq-host>/voice/control/7c2e9b4d1f6a4e3b9d0c5a8f2
 ```
 
 The `200` means the hang-up is scheduled. When it lands, the call reads `ended`, with `ended_reason` `api-terminated`.
+
+:::note Turning away an inbound SIP call that is still ringing
+`end_call` is accepted while an inbound call on your own SIP trunk is `ringing`, before the caller is connected. The call ends at once, without the `goodbye_message` — the caller isn't on the call yet. The call log shows it as **failed**, with `ended_reason` `api-terminated` and a duration of 0.
+
+As with any `end_call`, a `503` or a `504` means the hang-up may or may not have landed. Retry with the same `command_id`: a call that was already ended returns `409 call_ended`, and the caller is turned away only once.
+:::
 
 ### `transfer`
 

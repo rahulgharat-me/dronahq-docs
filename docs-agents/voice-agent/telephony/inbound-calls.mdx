@@ -56,7 +56,7 @@ On a **Plivo** number, if DronaHQ can't hand a call to an agent, the caller hear
 - The agent accepts only known callers and the caller isn't in its data source. See [Allow only known callers](#allow-only-known-callers).
 - The call couldn't be started.
 
-On a **SIP trunk** number, the call isn't answered and DronaHQ plays no message. These calls can also be turned away when your workspace's call capacity is full. See [Why a Call Failed](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed).
+On a **SIP trunk** number, DronaHQ doesn't answer a call it turns away, and plays no message. This happens when no published agent has the number, when the caller is screened out because the agent accepts only known callers (including a caller who hides their number), or when your workspace's call capacity is full. See [Why a Call Failed](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed).
 
 
 ## During an Inbound Call
@@ -91,7 +91,7 @@ Numbers match with or without a country code: DronaHQ tries the caller's full nu
 
 ### Use the record in your text
 
-The agent receives the whole record on its own. To put one value in an exact place, write `{{call.datasource.COLUMN}}`, for example `Hi {{call.datasource.name}}, thanks for calling.` It works everywhere the other [call details](/agents/voice-agent/builder/variables#call-details) do: the greeting, the instructions, tools, skills and webhooks.
+The agent receives the whole record on its own. To put one value in an exact place, write `{{call.datasource.COLUMN}}`, for example `Hi {{call.datasource.name}}, thanks for calling.` It works everywhere the other [call details](/agents/voice-agent/builder/variables#call-details) do: the greeting, the instructions, the speech recovery lines, tools, skills and webhooks.
 
 - For a column name with spaces, use underscores: the column `Plan Type` is `{{call.datasource.plan_type}}`. Capital letters don't matter.
 - With an **Internal API**, use the field names of the JSON object it returns.
