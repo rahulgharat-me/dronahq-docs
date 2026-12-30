@@ -13,3 +13,6 @@
 - `.md.wip` / `.mdx.wip` / `.wip` files are excluded from the build and never render — don't rely on editing one to change the live site.
 - Agents docs live under `docs-agents/` served at `/agents`; internal links must be absolute `/agents/voice-agent/...` (not relative), matching the existing pages.
 - Voice API reference lives in `docs-agents/voice-agent/api/*.mdx` (served at `/agents/...`), NOT `docs/`. The same facts are authored twice: the DronaHQ product repo ships a terser `docs/docusaurus/*.md`, and this public site has the fuller `.mdx` — mirror behavior facts between them by hand; they are not generated from each other.
+- `static/files/agents-changelog.json` is >256KB — the Read tool refuses the whole file; read the top with `offset`/`limit` and prepend new entries at index 0.
+- Changelog entries are pretty-printed with 2-space indent; each card `type` is a lowercase slug (`added`, `improved`) while `title` is the display label (`Added`, `Enhanced`). Match it or the entry still parses but looks off.
+- The pinned Yarn binary (`.yarn/releases/yarn-3.2.4.cjs`) is NOT committed, so `yarn`/corepack fails with "specified location doesn't exist". Build with `npm install && npm run build` instead (README was migrated to npm).
