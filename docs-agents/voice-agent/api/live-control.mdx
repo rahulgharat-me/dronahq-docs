@@ -109,18 +109,18 @@ Once the call has ended, `created_by` reads `{"kind": "unknown", "id": null}` an
 | `status` | Meaning |
 |---|---|
 | `initiating` | The call is being set up. The agent hasn't joined yet or, on an outbound call, the callee's leg hasn't connected |
-| `ringing` | Outbound only, on carriers that report ringing: the callee's phone is ringing. Other outbound calls go straight from `initiating` to `in_progress` |
+| `ringing` | The phone is ringing. On outbound calls, on carriers that report it, the callee's phone is ringing. On an inbound call on your own SIP trunk, the caller hears ringing while the agent gets ready. Other outbound calls go straight from `initiating` to `in_progress` |
 | `in_progress` | The agent and the other party are both on the call |
 | `ended` | The call is over. `ended_at` and `ended_reason` can still be `null` for a moment after it ends |
 
-Outbound calls go `initiating` → `ringing` → `in_progress` → `ended`. Inbound and web calls skip `ringing`.
+`ringing` applies to outbound calls and to inbound calls on your own SIP trunk: both go `initiating` → `ringing` → `in_progress` → `ended`. An inbound SIP-trunk call is `initiating` until the agent joins it, `ringing` while the agent gets ready, and `in_progress` once the caller is connected; until then you can only end it. Inbound calls on other carriers, and web calls, skip `ringing`.
 
 Which commands each call accepts, by status:
 
 | Command | `outbound` | `inbound` | `web` |
 |---|---|---|---|
 | `say`, `add_context` | `in_progress` | `in_progress` | `in_progress` |
-| `end_call` | `initiating`, `ringing`, `in_progress` | `initiating`, `in_progress` | `initiating`, `in_progress` |
+| `end_call` | `initiating`, `ringing`, `in_progress` | `initiating`, `ringing`, `in_progress` | `initiating`, `in_progress` |
 | `transfer` | `in_progress` | `in_progress` | never |
 | `assistant_control` | never | never | `in_progress` |
 | `ping` | any status except `ended` | any status except `ended` | any status except `ended` |
@@ -272,6 +272,10 @@ curl -X POST https://<your-dronahq-host>/voice/control/7c2e9b4d1f6a4e3b9d0c5a8f2
 ```
 
 The `200` means the hang-up is scheduled. When it lands, the call reads `ended`, with `ended_reason` `api-terminated`.
+
+:::note Ending an inbound SIP call before it connects
+`end_call` during `initiating` or `ringing` turns the caller away. On an inbound call on your own SIP trunk the caller isn't connected yet, so the call ends at once and the `goodbye_message` is not spoken. The call log shows it as failed, with `ended_reason` `api-terminated` and a duration of 0.
+:::
 
 ### `transfer`
 
@@ -430,7 +434,7 @@ Errors other than a refused command come back under `detail`:
 | `429` | `rate_limited` | Over the [rate limit](#rate-limits) for this command on this call. `message` names the limit. `Retry-After: 60` | Retry after 60 seconds |
 | `500` | none; the body has `ok: false` | The call refused the command. `result.error` is `handler_error` (`result.detail` says why), `handler_timeout` (didn't finish in time, and may still complete) or `session_stopped` (the agent has left) | Fix the cause, then send it with a new `command_id`. After `handler_timeout`, check the call's status first |
 | `500` | none | `{"detail": "Internal Server Error"}`: an unexpected failure | Retry with the same `command_id` |
-| `503` | `upstream_unavailable` | A service the call depends on is unavailable, or the command couldn't be delivered to the call | Retry with the same `command_id` |
+| `503` | `upstream_unavailable` | A service the call depends on is unavailable, or the command couldn't be delivered to the call. One exception: an `end_call` on an inbound SIP-trunk call that is still ringing may have gone through | Retry with the same `command_id`. Resending is safe: if the call is already over, you get `409 call_ended` or `404 call_not_found` |
 | `504` | `ack_timeout` | The call didn't confirm within about 5 seconds. The command may have run | Check the call's status, or retry with the same `command_id`, which sends it again |
 
 ## Rate limits
