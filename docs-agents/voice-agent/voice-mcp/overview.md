@@ -122,7 +122,7 @@ Folders only organise the Voice Agents page: moving an agent changes nothing abo
 |---|---|
 | `list_phone_numbers` | List the workspace's phone numbers with provider, linked agents, and capabilities |
 | `get_phone_number` | Get a phone number by phone_uuid |
-| `list_phone_number_providers` | List telephony providers. Twilio, Plivo, Vobiz, and SIP can be used to add numbers |
+| `list_phone_number_providers` | List telephony providers. Twilio, Plivo, Vobiz, Telnyx, and SIP can be used to add numbers |
 | `add_phone_number` | Add a number you already own at a telephony provider. Credentials are verified before saving |
 | `delete_phone_number` | Permanently delete a phone number. Unlink it first |
 | `link_phone_number` | Link a number to a voice agent for inbound or outbound calls |

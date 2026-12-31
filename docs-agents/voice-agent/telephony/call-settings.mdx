@@ -24,13 +24,13 @@ Changes are saved to the agent's draft. A [test call](/agents/voice-agent/builde
 
 ## Provider Support
 
-| Setting | Twilio | Plivo | Vobiz | SIP Trunking |
-|---|---|---|---|---|
-| Ring Timeout | ✅ | ✅ | ⚠️ See note | ✅ |
-| Max Call Duration | ⚠️ See note | ✅ | — | — |
-| Answering machine detection (AMD) | ✅ | ✅ | ✅ | — |
-| Pre-Connect Audio | ✅ | ✅ | ✅ | ✅ |
-| Keypad Input (DTMF) | ✅ | ✅ | — | ✅ |
+| Setting | Twilio | Plivo | Vobiz | Telnyx | SIP Trunking |
+|---|---|---|---|---|---|
+| Ring Timeout | ✅ | ✅ | ⚠️ See note | ✅ | ✅ |
+| Max Call Duration | ⚠️ See note | ✅ | — | ✅ | — |
+| Answering machine detection (AMD) | ✅ | ✅ | ✅ | ✅ | — |
+| Pre-Connect Audio | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Keypad Input (DTMF) | ✅ | ✅ | — | ✅ | ✅ |
 
 
 ## Ring Timeout (sec)
@@ -90,14 +90,14 @@ The message is played as you wrote it. Variables such as `{{variable.name}}` are
 
 How the voicemail works depends on the provider:
 
-| | Twilio | Plivo and Vobiz |
+| | Twilio and Telnyx | Plivo and Vobiz |
 |---|---|---|
 | **Speak (TTS)** voice | The agent's own voice | The carrier's text-to-speech voice |
 | Message length | The whole message | The first 400 characters |
 | After the message | The call ends only if **Hang up after message plays** is on | The call ends |
 
 :::tip
-On Twilio numbers, turn on **Hang up after message plays**. Otherwise the call stays open after the voicemail.
+On Twilio and Telnyx numbers, turn on **Hang up after message plays**. Otherwise the call stays open after the voicemail.
 :::
 
 

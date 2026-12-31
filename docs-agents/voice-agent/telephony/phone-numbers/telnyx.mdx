@@ -1,0 +1,306 @@
+---
+sidebar_position: 4
+title: "Telnyx"
+---
+
+import Thumbnail from '@site/src/components/Thumbnail';
+
+# Telnyx Phone Number
+
+Import a phone number directly from your Telnyx account and connect it to a DronaHQ voice agent. The agent can place calls from the number, answer calls to it, and send SMS from it.
+
+You paste three values from the Telnyx portal. DronaHQ sets up call routing in your Telnyx account for you, so there is no SIP trunk to configure.
+
+
+## Overview
+
+When the setup is complete:
+
+1. Your agent has a real, callable Telnyx phone number attached.
+2. The agent can **place outbound calls** to the countries your Telnyx account allows.
+3. The agent can **answer inbound calls** to the number.
+4. Calls are routed through Telnyx using your own Telnyx credentials.
+5. The same number can be used by any voice agent in your workspace. For incoming calls, one agent answers a number at a time.
+
+
+## When to Use This
+
+Use the Telnyx phone number flow when:
+
+- You already use Telnyx (or want to start there)
+- You want inbound and outbound calls without setting up a SIP trunk
+- Your agent doesn't need to keep its data in India (see [What Telnyx Numbers Support](#what-telnyx-numbers-support))
+
+If you want the number to stay on your own Telnyx SIP Connection, use [SIP Trunking](/agents/voice-agent/telephony/sip-trunks/introduction) instead.
+
+
+## Prerequisites
+
+Before you start, make sure you have:
+
+- An active [Telnyx account](https://telnyx.com)
+- At least one **voice-capable** phone number bought in your Telnyx account
+- Your Telnyx **API Key** and **Public Key** (covered in Step 1 below)
+- An **Outbound Voice Profile** that allows the countries you call
+
+:::info
+Telnyx limits how many outgoing calls an account can have at the same time. A new account starts at 2, and a trial account can call only verified numbers. Verify your account, or ask Telnyx for a higher limit, before you run campaigns. See [Outgoing Call Limit](#outgoing-call-limit).
+:::
+
+
+## Configure a Telnyx Number
+
+### Step 1: Get your Telnyx details
+
+1. Sign in to the [Telnyx portal](https://portal.telnyx.com).
+2. Click your profile icon at the top right and select **API keys**.
+3. On the **API Keys** tab, click **Create API Key** and copy the key. Copy it right away: the list shows only each key's identifier. If you already have a key saved, you can use that one.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/telnyx-api-keys.png" alt="API Keys tab in the Telnyx portal" width='90%'/>
+  <figcaption align="center"><i>Creating an API Key in the Telnyx portal</i></figcaption>
+</figure>
+
+4. Open the **Public Key** tab and copy the key.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/telnyx-public-key.png" alt="Public Key tab in the Telnyx portal, with the key hidden" width='90%'/>
+  <figcaption align="center"><i>Copying the Public Key</i></figcaption>
+</figure>
+
+5. Open **Outbound Voice Profiles**, edit your profile and select **Allowed Destinations** from the drop-down. Check that every country you call is selected. A new profile allows only the US and Canada.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/telnyx-allowed-destinations.png" alt="Allowed Destinations of a Telnyx Outbound Voice Profile" width='90%'/>
+  <figcaption align="center"><i>Choosing the countries your number can call</i></figcaption>
+</figure>
+
+:::warning
+Treat the **API Key** like a password. Anyone with it can place calls and send SMS on your Telnyx account. Never share it in screenshots, support tickets, or public channels.
+:::
+
+
+### Step 2: Open the Add Phone Number flow in DronaHQ
+
+1. Go to **DronaHQ → Voice → Phone Number / SIP**.
+2. Click **Add Phone Number**.
+3. From the provider list on the left, select **Telnyx**.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/telnyx-add-number.png" alt="Add Phone Number — Telnyx" width='90%'/>
+  <figcaption align="center"><i>Choosing Telnyx as the provider</i></figcaption>
+</figure>
+
+
+### Step 3: Enter your Telnyx details
+
+Fill in the form with the values you collected:
+
+#### Telnyx Phone Number
+- Pick the country and enter the number. The country starts as United States.
+- This must be a number you have already bought in your Telnyx account.
+- **Required field**.
+
+#### Telnyx API Key
+- Paste the **API Key** copied from the Telnyx portal.
+- It is **encrypted** before it is saved and is never displayed again.
+- **Required field**.
+
+#### Telnyx Public Key
+- Paste the **Public Key** copied from the Telnyx portal.
+- DronaHQ uses it to check that calls really come from Telnyx.
+- **Required field**.
+
+#### Label
+- A friendly name for the number, shown in the phone number list.
+- Examples: `US support line`, `Sales outbound`.
+- Optional.
+
+Click **Import from Telnyx**. There is no **SMS Enabled** checkbox: DronaHQ reads the number's SMS support from Telnyx.
+
+
+### Step 4: Move the number, if asked
+
+A Telnyx number sends its calls to one connection at a time. If yours is already on another connection, such as a SIP Connection or an application, DronaHQ asks **Move this number to DronaHQ?** and names the connection.
+
+- Click **Move number** to continue. Calls to the number stop going to the old connection.
+- Click **Cancel** to leave your Telnyx account as it is. The number isn't added.
+
+
+### Step 5: Verification
+
+DronaHQ confirms that:
+
+- The API Key is valid
+- The number belongs to that Telnyx account
+- The Public Key belongs to the same account
+
+It then creates an application named **DronaHQ Voice (…)** in your Telnyx account and puts the number on it. The part in brackets is your DronaHQ server's address. All the Telnyx numbers you add share this application.
+
+On success you'll see the toast **"Phone number imported from Telnyx"** and the number appears in your **Phone Numbers** list.
+
+:::warning
+Don't edit or delete the **DronaHQ Voice** application in Telnyx, and don't move the number off it. Either change stops calls from reaching your agent.
+:::
+
+The application uses one Outbound Voice Profile for all your Telnyx numbers, so they share its allowed countries and spend limit. It is chosen when you add the first number: the profile of the connection that number was on, else the profile named **Default**, else the oldest enabled profile.
+
+
+### Step 6: Attach the number to a voice agent
+
+1. Open the voice agent you want to attach this number to.
+2. In the right-side panel, expand **Call Configuration**.
+3. To place calls from the number, open **Outbound Settings** and select it from the **Outbound Phone Number** dropdown.
+4. To have the agent answer calls to the number, open **Inbound Settings** and select it from the **Inbound Phone Number** dropdown.
+5. **Publish** the agent.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/twilio-attach-agent.png" alt="Select the outbound phone number in the agent's Call Configuration" width='90%'/>
+  <figcaption align="center"><i>Selecting the outbound phone number in Call Configuration</i></figcaption>
+</figure>
+
+Select the number under both settings if the agent should call from it and answer on it. Inbound calls always run the **published** version of the agent, so a number you select in the draft starts answering only after you publish.
+
+An agent can have several outbound numbers — click **Add more** to add another **Outbound Phone Number**. One of them is the **Default number**: the number used when a call doesn't name one, such as an Outbound Call Dispatch API request without a source number. The first number you add is the default; to change it, turn on **Default number** for another one.
+
+
+## Testing Your Setup
+
+### Outbound call
+
+1. With the agent open, go to **Call Configuration → Outbound Settings**.
+2. Confirm the **Outbound Phone Number** dropdown shows your Telnyx number.
+3. In the **Test Call** field below the dropdown, enter your own mobile number in **E.164 format** (e.g. `+14155551234`). Its country must be allowed in your Outbound Voice Profile.
+4. Click **Call**.
+5. Pick up — you should hear the agent speak.
+
+### Inbound call
+
+1. Check that the number is selected under **Call Configuration → Inbound Settings** and that the agent is published.
+2. Call the number from your phone. The agent should answer.
+
+Both calls appear in [Call Logs](/agents/voice-agent/builder/call-logs).
+
+
+## Inbound Calls
+
+The agent answers as described in [Inbound Calls](/agents/voice-agent/telephony/inbound-calls), including how to [look callers up in your data](/agents/voice-agent/telephony/inbound-calls#look-up-callers-in-your-data). On a Telnyx number:
+
+- **Calls that can't reach an agent are refused.** This happens when the agent isn't published, its published version doesn't have the number under **Inbound Settings**, the caller isn't allowed, or the call can't be started. The caller usually hears a busy tone, and DronaHQ plays no message.
+- **Callers who hide their number are answered**, unless the agent [allows only known callers](/agents/voice-agent/telephony/inbound-calls#allow-only-known-callers).
+- **Keypad input is always on.**
+- **The call ends at the agent's [Total Call Timeout](/agents/voice-agent/builder/call-configuration#total-call-timeout).**
+
+
+## Outbound Calls
+
+Each outbound number has its own settings under **Call Configuration → Outbound Settings → Advance**. A Telnyx number has **Ring Timeout**, **Max Call Duration**, answering machine detection (AMD) with voicemail, **Pre-Connect Audio** and **Keypad Input**. See [Call Settings](/agents/voice-agent/telephony/call-settings).
+
+Check **Max Call Duration** under **Advance**. If it was never saved for the number, calls placed from it end after 5 minutes.
+
+### Outgoing Call Limit
+
+You can see your limit in the Telnyx portal, on your Outbound Voice Profile's **Configuration** page, as **Account level outbound concurrent call limit**. When your Telnyx account is already at that limit, Telnyx refuses the next call. DronaHQ waits and tries again three times, over about 7 seconds. If there is still no free line:
+
+- A test call fails with **Your Telnyx account has reached its limit of outgoing calls at the same time.**
+- A campaign keeps the contact to call again and places fewer calls at once for the rest of that run.
+
+To avoid this, keep the **Campaigns** share in [Concurrency Management](/agents/voice-agent/concurrency) at or below your Telnyx limit, or ask Telnyx to raise the limit.
+
+
+## Transfers and Keypad Tones
+
+The [Transfer Call](/agents/voice-agent/builder/tools#transfer-call) tool works with every transfer mode, and there is nothing extra to turn on in Telnyx.
+
+- The destination's country must be allowed in your Outbound Voice Profile.
+- When **Caller ID** is blank, the agent's own number is shown.
+- For **Warm Transfer with TwiML**, use only `<Say>`, `<Play>` and `<Pause>`, up to 600 characters, and don't set `loop="0"`.
+- If the destination is busy or doesn't answer, the call ends. It doesn't go back to the agent.
+
+The [Send DTMF](/agents/voice-agent/builder/tools#send-dtmf) tool presses keypad keys on Telnyx calls.
+
+
+## Turn On SMS
+
+The [Send Text](/agents/voice-agent/builder/tools#send-text) tool can send SMS from a Telnyx number.
+
+1. In the Telnyx portal, add the number to a **Messaging Profile**.
+2. For a US local number, also register it for **10DLC** by assigning it to an approved campaign. A US toll-free number needs toll-free verification instead.
+3. In DronaHQ, open the number's menu in the **Phone Numbers** list and click **Refresh SMS support**.
+
+<figure>
+  <Thumbnail src="/img/agent-telephony/telnyx-number-menu.png" alt="Menu of a Telnyx number with Refresh SMS support" width='90%'/>
+  <figcaption align="center"><i>Refreshing SMS support from the number's menu</i></figcaption>
+</figure>
+
+You'll see **"This number can send SMS."** If the number already had a Messaging Profile when you added it, you can skip step 3.
+
+Keep in mind:
+
+- **SMS sent** means Telnyx accepted the message. A mobile carrier can still refuse it.
+- The recipient's number needs its country code, for example `+14155551234`.
+- SMS to India, receiving SMS and MMS aren't supported.
+
+
+## Change or Delete a Number
+
+When you delete a Telnyx number in DronaHQ, DronaHQ puts it back on the connection it used before, and removes the **DronaHQ Voice** application once no number is on it. The number stays in your Telnyx account. If part of this can't be done, a warning tells you what to check in the Telnyx portal. If another DronaHQ workspace also has the number, nothing changes in Telnyx.
+
+Before you delete a number, unlink it from your agents and publish them.
+
+To use a new API Key, delete the number while the old key still works, add it again with the new key, then select it on your agents and publish.
+
+
+## What Telnyx Numbers Support
+
+| Capability | Telnyx |
+|---|---|
+| Outbound calls | ✅ Yes |
+| Inbound calls | ✅ Yes |
+| Blind transfer | ✅ Yes |
+| Warm transfer (with a message, a call summary or TwiML) | ✅ Yes |
+| Machine detection (AMD), with a voicemail | ✅ Yes |
+| Caller keypad input (DTMF) | ✅ Yes |
+| Call recording | ✅ Yes |
+| SMS | ✅ Send only |
+| [India data residency](/agents/voice-agent/data-residency) | — |
+
+
+## Troubleshooting
+
+### Adding the number
+
+| The app says | Fix |
+|---|---|
+| "Telnyx didn't accept this API Key. Copy it again from API Keys in the Telnyx portal." | Copy the whole key again, without extra spaces |
+| "This Public Key isn't valid. Copy it from Keys & Credentials > Public Key in the Telnyx portal." | Copy it again from the **Public Key** tab under **API keys** |
+| "This Public Key belongs to a different Telnyx account." | Take both keys from the account that owns the number |
+| "+14155551234 isn't in this Telnyx account." | Check the number, and that the keys are for its account |
+| "Your Telnyx account has no Outbound Voice Profile. Create one in the Telnyx portal, then add the number again." | Create a profile in Telnyx, then add the number again |
+| "This phone number is already added." | Use the existing entry in the **Phone Numbers** list. To change how it is connected, delete it and add it again |
+| "Telnyx took too long to answer. Please try again." | Try again. If the message also asks you to check something in Telnyx, do that first |
+
+### Calls and SMS
+
+| Problem | Likely cause | Fix |
+|---|---|---|
+| An outgoing call fails for a country | The country isn't allowed in your Outbound Voice Profile | Select it under the profile's **Allowed Destinations** |
+| Callers get a busy tone | The agent isn't published, the number isn't under **Inbound Settings**, or the caller isn't allowed | Select the number, publish the agent, and check [who is allowed to call](/agents/voice-agent/telephony/inbound-calls#allow-only-known-callers) |
+| Calls to the number never reach DronaHQ | The number was moved off the **DronaHQ Voice** application | In the Telnyx portal, set the number's connection back to that application |
+| "This number can't send SMS yet. Add a Messaging Profile in Telnyx, then refresh again." | The number has no Messaging Profile, or can't send SMS | Add a Messaging Profile, and check in Telnyx that the number supports SMS |
+| "This number isn't registered for 10DLC, so US carriers will block its SMS." | A US local number without a 10DLC campaign | Register it in the Telnyx portal |
+
+
+## Best Practices
+
+- Turn on the **daily spend limit** on your Outbound Voice Profile so unexpected call volume can't drain your balance.
+- Rotate your **API Key** if you suspect it has been exposed.
+- Pick a number whose **country and area code match your audience** to improve answer rates.
+
+
+## What's Next
+
+- [Inbound Calls](/agents/voice-agent/telephony/inbound-calls) — look callers up in your data and allow only known callers
+- [Call Settings](/agents/voice-agent/telephony/call-settings) — ring time, answering machine detection and keypad input
+- [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — connect a Plivo number using the same flow
+- [Telephony Introduction](/agents/voice-agent/telephony/introduction) — back to the overview

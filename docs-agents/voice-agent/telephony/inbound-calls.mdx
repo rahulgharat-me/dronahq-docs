@@ -8,7 +8,7 @@ title: "Inbound Calls"
 An inbound call is a call that someone places to your phone number and your voice agent answers. This page covers how to connect a number for inbound calls, what a caller hears when a call can't reach the agent, and how to look callers up in your own contact list so the agent knows who is calling.
 
 :::warning
-Inbound calls work on **Plivo** numbers and on numbers added through **SIP Trunking**. The **Inbound Phone Number** list shows every number in your workspace, but calls to a number you added with your Twilio or Vobiz credentials don't reach the agent. To receive calls on one, [move it to a SIP trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk).
+Inbound calls work on **Plivo** numbers, **Telnyx** numbers and numbers added through **SIP Trunking**. The **Inbound Phone Number** list shows every number in your workspace, but calls to a number you added with your Twilio or Vobiz credentials don't reach the agent. To receive calls on one, [move it to a SIP trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk).
 :::
 
 
@@ -18,10 +18,11 @@ You need:
 
 - A number added under **Voice → Phone Number / SIP**, in one of these ways:
   - A **Plivo** number. See [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo).
+  - A **Telnyx** number. See [Telnyx Phone Number](/agents/voice-agent/telephony/phone-numbers/telnyx).
   - A **SIP trunk** number. It needs a few settings in DronaHQ and at your carrier first. Follow [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls), then come back here to look callers up in your data.
 - A voice agent that you can publish.
 
-When you add a Plivo number, DronaHQ assigns it to an application named **DHQ-Voice-Inbound** in your Plivo account. This is what sends the number's incoming calls to DronaHQ. See [Step 4: Verification](/agents/voice-agent/telephony/phone-numbers/plivo#step-4-verification) on the Plivo page.
+When you add a Plivo number, DronaHQ assigns it to an application named **DHQ-Voice-Inbound** in your Plivo account. This is what sends the number's incoming calls to DronaHQ. See [Step 4: Verification](/agents/voice-agent/telephony/phone-numbers/plivo#step-4-verification) on the Plivo page. A Telnyx number is set up in a similar way: DronaHQ puts it on a **DronaHQ Voice** application in your Telnyx account.
 
 
 ## Connect a Number
@@ -55,6 +56,8 @@ On a **Plivo** number, if DronaHQ can't hand a call to an agent, the caller hear
 - The agent was never published.
 - The agent accepts only known callers and the caller isn't in its data source. See [Allow only known callers](#allow-only-known-callers).
 - The call couldn't be started.
+
+On a **Telnyx** number, the same cases refuse the call: the caller usually hears a busy tone, and DronaHQ plays no message.
 
 On a **SIP trunk** number, the call isn't answered and DronaHQ plays no message. These calls can also be turned away when your workspace's call capacity is full. See [Why a Call Failed](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#why-a-call-failed).
 
@@ -148,7 +151,7 @@ Keep the endpoint fast and the response small, up to 1 MB. If the lookup is stil
 
 ### Allow only known callers
 
-Once you choose a data source, the **Allow incoming calls only from this database** toggle appears. When it is on, a caller whose number isn't in the data source is turned away before the call is answered. No agent runs, and the call log shows the end reason `caller-not-allowed`. On a Plivo number the caller hears the same "not available" message as above. On a SIP trunk number the call isn't answered, and callers who hide their number are turned away too.
+Once you choose a data source, the **Allow incoming calls only from this database** toggle appears. When it is on, a caller whose number isn't in the data source is turned away before the call is answered. No agent runs, and the call log shows the end reason `caller-not-allowed`. On a Plivo number the caller hears the same "not available" message as above. On a Telnyx or SIP trunk number the call isn't answered, and callers who hide their number are turned away too.
 
 If the data source can't be read, for example because your API is down, the call goes through.
 
@@ -180,6 +183,7 @@ When an inbound call comes in to an agent with a data source, the [post-call web
 ## What's Next
 
 - [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo) — add the number that takes the calls
+- [Telnyx Phone Number](/agents/voice-agent/telephony/phone-numbers/telnyx) — take calls on a Telnyx number
 - [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls) — take calls through your own carrier
 - [Call Settings](/agents/voice-agent/telephony/call-settings) — ring time, answering machine detection and keypad input for outbound calls
 - [Call Logs](/agents/voice-agent/builder/call-logs) — see each call and how it ended
