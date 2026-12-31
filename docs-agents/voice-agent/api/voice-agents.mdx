@@ -443,7 +443,7 @@ A tool entry takes one of two forms:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | Always | The function name the agent sees. It starts with a letter or `_`, then has only letters, digits, `_` and `-`, up to 64 characters. It must be unique within the agent, ignoring case. `knowledgebase_search`, `DronahqEndCall`, `DronahqTransferCall`, `DronahqSendDtmf` and `DronahqSendText` are reserved, in any case |
+| `name` | string | Always | The function name the agent sees. It starts with a letter or `_`, then has only letters, digits, `_` and `-`, up to 64 characters. It must be unique within the agent, ignoring case. `knowledgebase_search`, `DronahqEndCall`, `DronahqTransferCall`, `DronahqDynamicTransferCall`, `DronahqSendDtmf` and `DronahqSendText` are reserved, in any case |
 | `description` | string | New tools | When to call the tool and what it returns |
 | `url` | string | New tools | The endpoint to call. Put a path parameter in it as `{{name}}` |
 | `method` | string | No | `GET` (default), `POST`, `PUT`, `PATCH`, `DELETE` or `HEAD` |

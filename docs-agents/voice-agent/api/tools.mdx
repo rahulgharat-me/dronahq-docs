@@ -76,7 +76,7 @@ Every tool has a `kind`. You choose it when you add the tool, and it decides whi
 |---|---|---|---|
 | `http` | Calls an HTTP endpoint you describe: method, URL, parameters | `http` | – |
 | `code` | Runs a JavaScript or Python script you write | `name`, `description`, `language`, `script` | – |
-| `voice_tool` | Call control: **Transfer Call**, **Send DTMF** and **Send Text** | `key` | – |
+| `voice_tool` | Call control: **Transfer Call**, **Dynamic Transfer Call**, **Send DTMF** and **Send Text** | `key` | – |
 | `inbuilt_tool` | Built-in skills, such as **Web Search**, **Calculator** and **Time** | `key` | – |
 | `ready_tool` | Ready Tools: prebuilt integrations, such as Gmail, Slack and HubSpot | `slug`, `actions` | A Ready Tools account, which you can [connect with this API](#connect-an-account) |
 | `dronahq_mcp` | DronaHQ MCP servers | `mcp_id`, `actions` | An account connected in the DronaHQ app |
@@ -135,6 +135,7 @@ List, add, update and remove return each tool in a short form. Which fields it h
 | `automation_id` | string | `automation`: the automation |
 | `agent_uuid` | string | `agent`: the agent it hands tasks to |
 | `transfer_destinations` | array | `transfer_call` only. See [Transfer destinations](#transfer-destinations) |
+| `dynamic_transfer` | object | `dynamic_transfer_call` only. See [Dynamic transfer settings](#dynamic-transfer-settings) |
 | `send_text` | object | `send_text` only. See [Send Text settings](#send-text-settings) |
 
 ---
@@ -246,7 +247,7 @@ The other fields depend on the kind:
 |---|---|
 | `http` | `http` (required): the [HTTP tool fields](/agents/voice-agent/api/voice-agents#http-tool-fields). `name`, `description` and `url` are required. `id` is refused: change an existing tool with [Update a tool](#update-a-tool) |
 | `code` | `name`, `description`, `language` and `script` (required), `parameters`, `timeout_ms`. See [Code tools](#code-tools) |
-| `voice_tool` | `key` (required): `transfer_call`, `send_dtmf` or `send_text`. `transfer_destinations` for `transfer_call`, `send_text` for `send_text`. See [Voice tools](#voice-tools) |
+| `voice_tool` | `key` (required): `transfer_call`, `dynamic_transfer_call`, `send_dtmf` or `send_text`. `transfer_destinations` for `transfer_call`, `dynamic_transfer` for `dynamic_transfer_call`, `send_text` for `send_text`. See [Voice tools](#voice-tools) |
 | `inbuilt_tool` | `key` (required). See [Inbuilt tools](#inbuilt-tools) |
 | `ready_tool` | `slug` and `actions` (required), `account_id`. See [Tools with actions](#tools-with-actions) |
 | `dronahq_mcp` | `mcp_id` and `actions` (required), `account_id` |
@@ -320,6 +321,7 @@ curl -X POST https://<your-dronahq-host>/voice/agents/3b7e1c2a-5d4f-4e8a-9b6c-0f
 | `key` | Name | What it does |
 |---|---|---|
 | `transfer_call` | Transfer Call | Transfers the caller to one of the destinations in `transfer_destinations`. Without destinations, it has nowhere to transfer to |
+| `dynamic_transfer_call` | Dynamic Transfer Call | Transfers the caller to a phone number found in the agent's instructions or returned by one of its own tools during the call. Say in the agent's instructions when to transfer |
 | `send_dtmf` | Send DTMF | Sends touch-tone digits during the call, to move through phone menus or enter extensions, PINs or confirmation digits. Supports `0`-`9`, `*`, `#`, `A`-`D`, and `,` for a half-second pause |
 | `send_text` | Send Text | Sends the customer an SMS during the call, for a link, a code or an address that is easier to read than to hear. Say in the agent's instructions when to use it |
 
@@ -359,6 +361,30 @@ An unknown `key` is a `422` that lists the valid ones.
   ]
 }
 ```
+
+#### Dynamic transfer settings
+
+**Dynamic Transfer Call** has no destinations. It only transfers to a number found in the agent's instructions or returned by one of the agent's own tools during the call, never to one that only the caller gave. See [Which numbers it can use](/agents/voice-agent/builder/tools#which-numbers-it-can-use).
+
+`dynamic_transfer` holds its settings. Every field is optional:
+
+| Field | What it does | Left out |
+|---|---|---|
+| `caller_id` | The number shown to the person who answers, in E.164 | Depends on the carrier and the call |
+| `transfer_plan` | How the transfer is made, as in [Transfer destinations](#transfer-destinations). `mode` can't be `blind_summary`, which needs a SIP destination | `{"mode": "blind"}` |
+
+```json
+{
+  "kind": "voice_tool",
+  "key": "dynamic_transfer_call",
+  "dynamic_transfer": {
+    "caller_id": "+14155550100",
+    "transfer_plan": { "mode": "warm_transfer_with_message", "operator_message": "A caller for you, sent by our assistant." }
+  }
+}
+```
+
+Another field in `dynamic_transfer` is a `422`.
 
 #### Send Text settings
 
@@ -519,6 +545,7 @@ Changes **only what you send**. A field you leave out stays as it is.
 | `remove_actions` | array of strings | Tools with actions | Action keys to remove, up to 100. Removing the last one is a `422`: [remove the tool](#remove-a-tool) instead |
 | `account_id` | string or integer | Ready Tools, DronaHQ MCP, shared connectors | The account the tool uses. The same checks as on [add](#tools-with-actions) |
 | `transfer_destinations` | array | `transfer_call` | Replaces the whole list. See [Transfer destinations](#transfer-destinations) |
+| `dynamic_transfer` | object | `dynamic_transfer_call` | Replaces all the settings: one you leave out goes back to its default. See [Dynamic transfer settings](#dynamic-transfer-settings) |
 | `send_text` | object | `send_text` | Replaces all three fields: one you leave out goes back to its default. See [Send Text settings](#send-text-settings) |
 | `http` | object | HTTP tools | The [HTTP tool fields](/agents/voice-agent/api/voice-agents#http-tool-fields) to change, applied as [Update an agent applies them](/agents/voice-agent/api/voice-agents#how-tool-changes-are-applied): `parameters` merge by name, `remove_parameters` deletes some, and `static_body` merges by key |
 | `script` | string | Code tools | Replaces the script |
