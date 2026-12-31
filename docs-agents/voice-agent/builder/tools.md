@@ -139,7 +139,7 @@ The number has to come from you: from the agent's instructions, or from the resu
 
 | Use | When |
 |-----|------|
-| [Transfer Call](#transfer-call) | Callers go to a few fixed places, such as billing or support. Also for SIP addresses and extensions. |
+| [Transfer Call](#transfer-call) | Callers go to a few fixed places, such as billing or support. Also for SIP addresses, and for extensions except on SIP trunk calls. |
 | Dynamic Transfer Call | The right number depends on the caller or the time, such as their account manager, the nearest branch or whoever is on call. |
 
 ### Set It Up
@@ -159,10 +159,10 @@ DronaHQ checks where the number came from before every transfer, whatever the ca
 
 | The number comes from | Transferred? |
 |-----------------------|--------------|
-| The agent's instructions, including the [variables](/agents/voice-agent/builder/variables) used in them | ✅ |
+| The instructions of the agent or its skills, including the [variables](/agents/voice-agent/builder/variables) and [data source](/agents/voice-agent/telephony/inbound-calls#look-up-callers-in-your-data) columns used in them | ✅ |
 | The result of one of the agent's own tools: Ready Tools, Connector Library, Automations, Code, REST API or MCP, or its knowledge base | ✅ |
 | Only the caller, whether they say it or type it on the keypad | ❌ |
-| A tool's result, when the agent had already passed that number to a tool | ❌ |
+| A tool's result, when the call already had that number: the agent had passed it to a tool, or it came in as a [per-call value](/agents/voice-agent/builder/variables#set-a-value-for-each-call) or in the caller's data source row | ❌ |
 | Inbuilt Skills, such as Web Search, or another agent | ❌ |
 
 The caller's own number, the agent's own number, and short or emergency numbers are refused too. After a refusal, the agent tells the caller it can't transfer there and the call goes on.
@@ -187,7 +187,7 @@ When the agent's number is on a SIP trunk, every mode is a blind transfer, and t
 
 - **Write numbers with `+` and the country code**, such as `+14155551234`, in the instructions and in what your tools return.
 - **Return the number in a field of its own.** Next to other digits, such as opening hours or a postcode, it may not be recognised.
-- **Extensions aren't dialled.** For a number that needs one, use Transfer Call.
+- **Extensions aren't dialled.** The transfer goes to the main number without the extension. To dial an extension, use [Transfer Call](#transfer-call). Neither tool can dial one on SIP trunk calls.
 
 :::warning
 A number counts as yours if it is in the instructions or a tool returns it, even when a caller put it there. Keep fields that callers can fill in, such as form answers, tickets or messages, out of the instructions and out of what your tools return. On an agent with this tool, don't connect your own web search service or a tool that runs code the agent writes.
