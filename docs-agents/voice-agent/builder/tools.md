@@ -74,7 +74,7 @@ You can add as many destinations as you need. Each one has its own transfer mode
 | Name | Both | The name the agent uses to choose this destination, for example `billing` or `tech_support`. Use 1 to 64 letters, digits, `_` or `-`, with no spaces. Each name must be unique. |
 | Phone Number | Phone | The number to transfer to, in E.164 format, for example `+14155551234`. |
 | Extension (Optional) | Phone | Digits pressed about two seconds after the destination answers, to get through a phone menu or reach an extension. Only `0`–`9`, `*` and `#` are sent. |
-| Caller ID (Optional) | Phone | The number the destination sees as the caller, in E.164 format. On Vobiz and SIP trunk calls, a blank Caller ID uses the agent's own number on the call. Use a number your carrier lets you show as caller ID. |
+| Caller ID (Optional) | Phone | The number the destination sees as the caller, in E.164 format. On Vobiz, Telnyx and SIP trunk calls, a blank Caller ID uses the agent's own number on the call. Use a number your carrier lets you show as caller ID. |
 | SIP URI | SIP | The SIP address to transfer to, such as `sip:user@example.com`. You can add a port, such as `sip:user@example.com:5060`. |
 
 :::warning
@@ -106,16 +106,16 @@ Transfer works on phone calls only. It doesn't work in the **Playground** or oth
 
 ### Provider Support
 
-| Mode | Twilio | Plivo | Vobiz | SIP trunk |
-|------|--------|-------|-------|-----------|
-| Blind Transfer | ✅ | ✅ | ✅ | ✅ (SIP REFER) |
-| Warm Transfer with Message or Summary, to a phone number | ✅ | ✅ | ✅ | Done as a blind transfer |
-| Warm Transfer with Message or Summary, to a SIP address | ✅ | ✅ | ✅ | Sent in a SIP header, not spoken |
-| Warm Transfer with TwiML | ✅ | ✅ | ✅ | Done as a blind transfer |
-| Blind Transfer with summary in SIP header | ✅ | ✅ | ✅ | ✅ |
-| Extension | ✅ | ✅ | ✅ | Not sent |
+| Mode | Twilio | Plivo | Vobiz | Telnyx | SIP trunk |
+|------|--------|-------|-------|--------|-----------|
+| Blind Transfer | ✅ | ✅ | ✅ | ✅ | ✅ (SIP REFER) |
+| Warm Transfer with Message or Summary, to a phone number | ✅ | ✅ | ✅ | ✅ | Done as a blind transfer |
+| Warm Transfer with Message or Summary, to a SIP address | ✅ | ✅ | ✅ | ✅ | Sent in a SIP header, not spoken |
+| Warm Transfer with TwiML | ✅ | ✅ | ✅ | ✅ | Done as a blind transfer |
+| Blind Transfer with summary in SIP header | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Extension | ✅ | ✅ | ✅ | ✅ | Not sent |
 
-- **Plivo and Vobiz with TwiML:** `<Say>`, `<Play>` and `<Pause>` are supported. If the agent may call through Plivo or Vobiz, use only these verbs.
+- **Plivo, Vobiz and Telnyx with TwiML:** `<Say>`, `<Play>` and `<Pause>` are supported. If the agent may call through Plivo, Vobiz or Telnyx, use only these verbs.
 - **SIP trunk with a SIP destination:** Warm Transfer with Message sends the message in an `X-Transfer-Message` header. The summary modes send the summary the agent writes in an `X-Transfer-Summary` header. Headers are cut at 480 characters. Your SIP system can read them to brief whoever answers.
 
 ### Set Up Transfers on a SIP Trunk
@@ -198,8 +198,8 @@ A number counts as yours if it is in the instructions or a tool returns it, even
 Send DTMF presses keypad keys on the call. Use it when the agent calls a phone menu, or has to enter an extension, a PIN or a confirmation digit. Tell the agent in the instructions which keys to press and when.
 
 - Keys: `0`–`9`, `*`, `#` and `A`–`D`, up to 32 at a time.
-- A comma adds a half-second pause on SIP trunk calls. On Plivo and Vobiz calls, commas are dropped and the carrier spaces the digits.
-- Send DTMF works on Plivo, Vobiz and SIP trunk calls.
+- A comma adds a half-second pause on SIP trunk and Telnyx calls. On Plivo and Vobiz calls, commas are dropped and the carrier spaces the digits.
+- Send DTMF works on Plivo, Vobiz, Telnyx and SIP trunk calls.
 
 To have the agent hear the keys the caller presses, turn on [Keypad Input](/agents/voice-agent/telephony/call-settings#keypad-input-dtmf) instead.
 
@@ -222,7 +222,7 @@ Click **Edit** on the tool to set:
 
 A field you fill in is fixed: the agent can't change it on the call.
 
-SMS is sent through Twilio and Plivo numbers. Vobiz numbers and SIP trunks can't send SMS. On those calls, set **From Phone Number** to a Twilio or Plivo number that can send SMS.
+SMS is sent through Twilio, Plivo and Telnyx numbers. A Telnyx number needs a Messaging Profile first: see [Turn On SMS](/agents/voice-agent/telephony/phone-numbers/telnyx#turn-on-sms). Vobiz numbers and SIP trunks can't send SMS. On those calls, set **From Phone Number** to a Twilio, Plivo or Telnyx number that can send SMS.
 
 ## Tool Settings
 

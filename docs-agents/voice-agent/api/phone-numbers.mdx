@@ -10,8 +10,8 @@ The Phone Numbers API lists, adds, deletes, links and unlinks the **phone number
 ## When to Use This
 
 - Look up a number's `phone_uuid` to start a [campaign](/agents/voice-agent/api/campaigns) from it.
-- Add the numbers you buy at Twilio, Plivo or Vobiz without opening DronaHQ.
-- Link a number to an agent, so the agent calls from it or, on a Plivo number, answers calls to it.
+- Add the numbers you buy at Twilio, Plivo, Vobiz or Telnyx without opening DronaHQ.
+- Link a number to an agent, so the agent calls from it or, on a Plivo or Telnyx number, answers calls to it.
 - Set how calls from a number behave: leave a voicemail on an answering machine, ring for longer, limit the call.
 - Take a number away from an agent, or out of the workspace, when you stop using it.
 
@@ -54,6 +54,7 @@ These endpoints are served at the **root** of your DronaHQ host: `https://<your-
 | `DELETE` | `/voice/phone_numbers/{phone_uuid}` | [Delete a number](#delete-a-number) |
 | `POST` | `/voice/phone_numbers/{phone_uuid}/link` | [Link a number to an agent](#link-a-number-to-an-agent) |
 | `POST` | `/voice/phone_numbers/{phone_uuid}/unlink` | [Unlink agents from a number](#unlink-agents-from-a-number) |
+| `POST` | `/voice/phone_numbers/{phone_uuid}/refresh_sms` | [Refresh SMS support](#refresh-sms-support) (Telnyx) |
 
 A number has two ids, and the other APIs take different ones:
 
@@ -147,11 +148,11 @@ curl "https://<your-dronahq-host>/voice/phone_numbers?limit=100&offset=0" \
 | `phone_uuid` | The number's id. See [the two ids](#endpoints) |
 | `phone_number` | The number in E.164 |
 | `label` | The name you gave it, or `null` |
-| `provider` | `twilio`, `plivo`, `vobiz` or `sip` |
+| `provider` | `twilio`, `plivo`, `vobiz`, `telnyx` or `sip` |
 | `agents` | The agents the number is linked to, with their names. Only agents the key can access are listed |
 | `other_agents_linked` | How many more agents the number is linked to, outside the key's Agent Access. Always `0` for a key set to All Agents |
 | `is_linked` | `true` when the number is linked to any agent, including agents the key can't access and agents that were deleted while linked. A number whose only link is to a deleted agent reads `is_linked: true` with an empty `agents` and `other_agents_linked: 0` |
-| `capabilities` | What the number can do, as the provider reported it when the number was added: `voice`, `sms`, `mms`, `fax`. `sms_enabled` is the value you sent on add. The builder's SMS tool offers a number when `sms` or `sms_enabled` is `true` |
+| `capabilities` | What the number can do, as the provider reported it when the number was added: `voice`, `sms`, `mms`, `fax`. `sms_enabled` is the value you sent on add. For a `telnyx` number, both follow the SMS support that Telnyx reports. The builder's SMS tool offers a number when `sms` or `sms_enabled` is `true` |
 | `sip_trunk_uuid` | For a `sip` number, the SIP trunk it makes and receives calls on. Otherwise `null` |
 | `inbound_sip_address` | For a `sip` number, the SIP address your carrier sends its incoming calls to. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls). `null` for other providers, or when there is no address |
 | `inbound_sip_address_note` | For a `sip` number without an address, the reason. Otherwise `null` |
@@ -241,13 +242,14 @@ Adds a number you already own at a provider, as **Add Phone Number** does in the
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `provider` | string | Yes | `twilio`, `plivo`, `vobiz` or `sip`. See [List providers](#list-providers) |
+| `provider` | string | Yes | `twilio`, `plivo`, `vobiz`, `telnyx` or `sip`. See [List providers](#list-providers) |
 | `phone_number` | string | Yes | The number in E.164, for example `+14155550100` |
 | `auth_config` | object | No | The provider's credentials. See below. Every value is a string. Defaults to `{}`, but every provider needs its credentials: an add without them is a `400` |
 | `label` | string | No | A name for the number, up to 128 characters |
 | `country_code` | string | No | The number's two-letter country code, for example `US`. Up to 8 characters |
 | `country_label` | string | No | The country's name. Up to 128 characters |
-| `sms_enabled` | boolean | No | `true` marks the number as able to send SMS, for when the provider doesn't report it. Default `false`. Ignored for a `sip` number, which can't send SMS |
+| `sms_enabled` | boolean | No | `true` marks the number as able to send SMS, for when the provider doesn't report it. Default `false`. Ignored for a `sip` number, which can't send SMS, and for a `telnyx` number, whose SMS support is read from Telnyx |
+| `replace_connection` | boolean | No | Telnyx only: `true` moves a number that another connection is using in Telnyx. Default `false`. See [Telnyx numbers](#telnyx-numbers) |
 
 An unknown field is **rejected** with `422`, so a misspelt field fails loudly.
 
@@ -256,6 +258,7 @@ An unknown field is **rejected** with `422`, so a misspelt field fails loudly.
 | `twilio` | `account_sid`, `auth_token` |
 | `plivo` | `auth_id`, `auth_token` |
 | `vobiz` | `auth_id`, `auth_token` |
+| `telnyx` | `api_key`, from **API Keys** in the Telnyx portal, and `public_key`, from **Keys & Credentials → Public Key** there. See [Telnyx Phone Number](/agents/voice-agent/telephony/phone-numbers/telnyx) |
 | `sip` | `sip_trunk_uuid`: a SIP trunk from the [SIP Trunks API](/agents/voice-agent/api/sip-trunks) or the app's **SIP Trunking** screen. The number is registered on the trunk. See [SIP trunks](/agents/voice-agent/telephony/sip-trunks/introduction) |
 
 Where to find these credentials at each provider is in the [telephony guides](/agents/voice-agent/telephony/introduction).
@@ -304,6 +307,25 @@ curl -X POST https://<your-dronahq-host>/voice/phone_numbers \
 
 `phone_number` has the same shape as an item of [List numbers](#list-numbers). A new number is linked to no agent. Save `phone_uuid`: the other routes use it.
 
+### Telnyx numbers
+
+Adding a Telnyx number also changes your Telnyx account: the number is put on a **DronaHQ Voice** application, so its calls come to DronaHQ.
+
+If another connection is using the number in Telnyx, the add is a `409` and nothing changes:
+
+```json
+{
+  "detail": {
+    "status": "error",
+    "code": "telnyx_connection_in_use",
+    "message": "+14155550100 is already used by Office SIP in Telnyx. If you continue, its calls will come to DronaHQ instead.",
+    "connection_name": "Office SIP"
+  }
+}
+```
+
+To move the number, send the request again with `"replace_connection": true`. Calls to it stop going to the old connection. Deleting the number later puts it back.
+
 ### Retry safely
 
 If a request times out, you can't tell whether the number was added. Send an **`Idempotency-Key`** header with a unique value, such as a UUID you make for this one add, and send the same request again with the same key:
@@ -334,6 +356,7 @@ Without the header, a retry sent after the first request finished fails with `40
 Removes a number from your workspace **permanently**, as **Delete** does in the app. A `sip` number is also removed from its SIP trunk. If it receives calls, remove DronaHQ's SIP address from it at your carrier first, or its calls still come to DronaHQ and are refused.
 
 - The number stays yours at the provider. DronaHQ doesn't release it, so you keep paying for it there until you release it yourself.
+- A `telnyx` number is also put back on the connection it used before, once no workspace has it. If that fails, the number is still deleted and the response has a `warning` that says what to check in the Telnyx portal.
 - **Other agents.** A key limited to some agents can't delete a number that an agent outside its list uses. It's a `403` that says how many agents still use it, or that one still answers on it.
 - **Unlink it first.** Delete doesn't take the number out of the call settings of the agents linked to it. [Unlink agents from a number](#unlink-agents-from-a-number) does.
 
@@ -357,17 +380,42 @@ A second delete of the same number returns `404`.
 
 ---
 
+## Refresh SMS support
+
+`POST /voice/phone_numbers/{phone_uuid}/refresh_sms`
+
+Reads a Telnyx number's SMS support from Telnyx again, as **Refresh SMS support** does in the app. Call it after you add the number to a Messaging Profile in Telnyx, or remove it from one. It takes no body and needs the **Phone numbers** scope.
+
+```bash
+curl -X POST https://<your-dronahq-host>/voice/phone_numbers/e5b0c2d4-6a1f-4c3e-9b7d-2f8a1c0e4d63/refresh_sms \
+  -H "api-key: sk_your-generated-secret-here"
+```
+
+### Response — `200 OK`
+
+```json
+{
+  "status": "success",
+  "phone_uuid": "e5b0c2d4-6a1f-4c3e-9b7d-2f8a1c0e4d63",
+  "capabilities": { "voice": true, "sms": true, "mms": false, "fax": false, "sms_enabled": true }
+}
+```
+
+A number from another provider is a `400`.
+
+---
+
 ## Link a number to an agent
 
 `POST /voice/phone_numbers/{phone_uuid}/link`
 
 Links the number to an agent, as picking it in the agent's **Call Configuration** does in the app. The number is added to the agent's inbound or outbound numbers; numbers already there stay.
 
-- **Inbound**: the agent answers calls to this number. **Plivo** and **SIP** numbers receive inbound calls. An inbound link to a Twilio or Vobiz number is saved, but no calls reach the agent through it (see [Telephony](/agents/voice-agent/telephony/introduction)). A SIP number is set up for incoming calls as part of the link, which takes a few seconds. Its trunk needs your carrier's IP addresses in [`inbound_allowed_addresses`](/agents/voice-agent/api/sip-trunks#add-a-trunk) first, or the link is refused with `422`. After you publish, give your carrier the number's `inbound_sip_address`. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls). A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
+- **Inbound**: the agent answers calls to this number. **Plivo**, **Telnyx** and **SIP** numbers receive inbound calls. An inbound link to a Twilio or Vobiz number is saved, but no calls reach the agent through it (see [Telephony](/agents/voice-agent/telephony/introduction)). A SIP number is set up for incoming calls as part of the link, which takes a few seconds. Its trunk needs your carrier's IP addresses in [`inbound_allowed_addresses`](/agents/voice-agent/api/sip-trunks#add-a-trunk) first, or the link is refused with `422`. After you publish, give your carrier the number's `inbound_sip_address`. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls). A number answers inbound calls for one agent only, so a number another agent already answers on is refused with `409`. To move it, [unlink](#unlink-agents-from-a-number) it from that agent and publish that agent: until then, its published version still answers on the number.
 - **Outbound**: the agent can call from this number. Several agents can call from the same number. The agent's **default** outbound number is the one a [dispatch](/agents/voice-agent/api/dispatch) that sends no `source_phone_number` calls from. An agent's first outbound number becomes its default.
 
 :::note Publish to make it live
-Linking changes the agent's **draft**. Inbound calls to the number reach the agent (Plivo and SIP numbers only), and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
+Linking changes the agent's **draft**. Inbound calls to the number reach the agent (Plivo, Telnyx and SIP numbers only), and dispatch calls from its default number, only once the agent is published. The response's `publish_state` tells you whether it needs to be. To publish, send `{"publish": true}` to [Update an agent](/agents/voice-agent/api/voice-agents#update-an-agent). See [Draft and published](/agents/voice-agent/api/voice-agents#draft-and-published).
 :::
 
 ### Body
@@ -385,13 +433,13 @@ An unknown field, a `direction` other than `inbound` or `outbound`, or, with `in
 
 `settings` says how calls **from this number** behave, as the number's settings in **Call Configuration** do. Inbound calls don't read them. Which ones a number takes depends on its provider:
 
-| Setting | Values | Twilio | Plivo | Vobiz | SIP |
-|---|---|---|---|---|---|
-| `timeout` | Seconds to ring before it counts as not answered: `"15"`, `"30"`, `"60"` (default) or `"90"` | ✅ | ✅ | ⚠️ | ✅ |
-| `timeLimit` | The longest the call may last, in seconds: `"300"`, `"600"`, `"900"` (default), `"1800"` or `"3600"`. The agent's total call timeout (`config.call.conversationSettings.totalCallTimeout`) also ends the call, so set both | ⚠️ | ✅ | ❌ | ❌ |
-| `amd` | Answering-machine detection: `false` (default), or an object. See below | ✅ | ✅ | ✅ | ❌ |
-| `dtmf` | `true` or `false` (default): keypad input during the call | ✅ | ✅ | ❌ | ✅ |
-| `connectSound` | Played from the answer until the agent speaks: `{"sound": "off"}` (default), `{"sound": "ring"}`, or `{"sound": "custom", "url": "https://…"}` | ✅ | ✅ | ✅ | ✅ |
+| Setting | Values | Twilio | Plivo | Vobiz | Telnyx | SIP |
+|---|---|---|---|---|---|---|
+| `timeout` | Seconds to ring before it counts as not answered: `"15"`, `"30"`, `"60"` (default) or `"90"` | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `timeLimit` | The longest the call may last, in seconds: `"300"`, `"600"`, `"900"` (default), `"1800"` or `"3600"`. The agent's total call timeout (`config.call.conversationSettings.totalCallTimeout`) also ends the call, so set both | ⚠️ | ✅ | ❌ | ✅ | ❌ |
+| `amd` | Answering-machine detection: `false` (default), or an object. See below | ✅ | ✅ | ✅ | ✅ | ❌ |
+| `dtmf` | `true` or `false` (default): keypad input during the call | ✅ | ✅ | ❌ | ✅ | ✅ |
+| `connectSound` | Played from the answer until the agent speaks: `{"sound": "off"}` (default), `{"sound": "ring"}`, or `{"sound": "custom", "url": "https://…"}` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 :::warning
 - On **Twilio**, `timeLimit` is saved but calls end at the agent's total call timeout. Set `totalCallTimeout` to limit Twilio calls.

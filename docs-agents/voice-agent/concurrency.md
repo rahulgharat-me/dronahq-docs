@@ -16,7 +16,7 @@ The **Concurrent Call Capacity** card shows the most calls your workspace can ru
 - **Manage add-ons** opens your plan page, where you can add capacity. See [Reserved Concurrency](/agents/workspace/billing#reserved-concurrency).
 - **View live monitor** opens the [Live Call Monitor](#live-call-monitor).
 
-These settings apply to campaign calls, API calls, test calls, web calls and inbound calls on SIP trunk numbers. Inbound calls on Plivo numbers are not held back by them.
+These settings apply to campaign calls, API calls, test calls, web calls and inbound calls on SIP trunk numbers. Inbound calls on Plivo and Telnyx numbers are not held back by them.
 
 :::note Before your first save
 Until someone saves this page, your workspace uses the platform defaults, and a banner says so. The values on the page are those defaults. Save to keep your own.

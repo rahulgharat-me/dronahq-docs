@@ -7,7 +7,7 @@ import Thumbnail from '@site/src/components/Thumbnail';
 
 # Voice Agent Telephony
 
-Voice Agent Telephony lets your AI agent **place real phone calls** over the public telephone network, and **receive** them on Plivo numbers and SIP trunks.
+Voice Agent Telephony lets your AI agent **place real phone calls** over the public telephone network, and **receive** them on Plivo numbers, Telnyx numbers and SIP trunks.
 
 Once a phone number is connected, your agent can talk to customers exactly like a human would — answer questions, qualify leads, confirm appointments, run surveys, or place outbound follow-up calls — using natural voice on either end of the line.
 
@@ -19,41 +19,43 @@ This section walks you through every step a non-developer needs to connect a pho
 </figure>
 
 
-## Four Ways to Connect
+## Five Ways to Connect
 
-DronaHQ supports four connection types. Pick the one that matches what you already have.
+DronaHQ supports five connection types. Pick the one that matches what you already have.
 
 | Connection | Best for | What you need |
 |---|---|---|
 | **Twilio phone number** | Teams starting fresh or already on Twilio | Twilio account, a purchased Twilio number, Account SID + Auth Token |
 | **Plivo phone number** | Teams starting fresh or already on Plivo | Plivo account, a purchased Plivo number, Auth ID + Auth Token |
 | **Vobiz phone number** | Teams starting fresh or already on Vobiz | Vobiz account, a purchased Vobiz number, Auth ID + Auth Token |
+| **Telnyx phone number** | Teams starting fresh or already on Telnyx | Telnyx account, a purchased Telnyx number, API Key + Public Key, an Outbound Voice Profile |
 | **SIP Trunking** | Teams with an existing SIP trunk (Twilio Elastic SIP, Plivo Zentrunk, or any other carrier) | A configured SIP trunk on your carrier, gateway host, transport, and digest credentials |
 
 :::tip
-If you don't have any telephony setup yet, the fastest path is a **phone number** from Twilio, Plivo, or Vobiz — three credentials and you're live.
+If you don't have any telephony setup yet, the fastest path is a **phone number** from Twilio, Plivo, Vobiz, or Telnyx — paste the number and two credentials and you're live.
 :::
 
 
 ## What Each Provider Supports
 
-| Capability | Twilio | Plivo | Vobiz | SIP Trunking |
-|---|---|---|---|---|
-| Outbound calls | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
-| Inbound calls | 🚧 Coming soon (use a SIP trunk) | ✅ Yes | 🚧 Coming soon (use a SIP trunk) | ✅ Yes (beta) |
-| SMS | ✅ Yes | ✅ Yes | — | — |
-| Blind transfer | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes (SIP REFER) |
-| Warm transfer | ✅ Yes | ✅ Yes | ✅ Yes | ⚠️ Partial (see below) |
-| Machine detection (AMD) | ✅ Yes | ✅ Yes | ✅ Yes | — |
-| Caller keypad input (DTMF) | ✅ Yes | ✅ Yes | — | ✅ Yes |
-| Call recording | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
+| Capability | Twilio | Plivo | Vobiz | Telnyx | SIP Trunking |
+|---|---|---|---|---|---|
+| Outbound calls | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
+| Inbound calls | 🚧 Coming soon (use a SIP trunk) | ✅ Yes | 🚧 Coming soon (use a SIP trunk) | ✅ Yes | ✅ Yes (beta) |
+| SMS | ✅ Yes | ✅ Yes | — | ✅ Send only | — |
+| Blind transfer | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes (SIP REFER) |
+| Warm transfer | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ⚠️ Partial (see below) |
+| Machine detection (AMD) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | — |
+| Caller keypad input (DTMF) | ✅ Yes | ✅ Yes | — | ✅ Yes | ✅ Yes |
+| Call recording | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
 
 **Caller keypad input** means the agent hears the keys the person on the call presses. To have the agent press keys itself, for example to get through a phone menu, use the [Send DTMF](/agents/voice-agent/builder/tools#send-dtmf) tool.
 
 :::info
-**Inbound calls** work on **Plivo** numbers and on numbers added through **SIP Trunking**:
+**Inbound calls** work on **Plivo** numbers, **Telnyx** numbers and numbers added through **SIP Trunking**:
 
 - **Plivo**: select the number under the agent's **Call Configuration → Inbound Settings → Inbound Phone Number**, then publish the agent. See [Inbound Calls](/agents/voice-agent/telephony/inbound-calls).
+- **Telnyx**: the same steps as Plivo. See [Telnyx Phone Number](/agents/voice-agent/telephony/phone-numbers/telnyx).
 - **SIP Trunking**: your carrier's IP addresses and DronaHQ's SIP address need to be set up as well. See [Receive Calls on a SIP Trunk](/agents/voice-agent/telephony/sip-trunks/receive-calls).
 
 A number you added with your Twilio or Vobiz credentials can only make calls for now. To receive calls on it, [move it to a SIP trunk](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#move-a-twilio-or-vobiz-number-to-a-sip-trunk) at the same carrier.
@@ -72,9 +74,9 @@ Each outbound number also has its own ring time, answering machine detection, pr
 
 The setup follows the same five steps for every provider:
 
-1. **Get an account** with Twilio, Plivo, Vobiz, or your SIP carrier.
+1. **Get an account** with Twilio, Plivo, Vobiz, Telnyx, or your SIP carrier.
 2. **Purchase or provision a phone number** on that account.
-3. **Collect credentials** (Account SID + Auth Token, Auth ID + Auth Token, or SIP gateway + digest credentials).
+3. **Collect credentials** (Account SID + Auth Token, Auth ID + Auth Token, API Key + Public Key, or SIP gateway + digest credentials).
 4. **Add the number in DronaHQ** under **Voice → Phone Number / SIP → Add Phone Number**.
 5. **Attach the number to a voice agent** and place a test call.
 
@@ -102,6 +104,7 @@ Start with the provider you have credentials for:
 - [Twilio Phone Number](/agents/voice-agent/telephony/phone-numbers/twilio)
 - [Plivo Phone Number](/agents/voice-agent/telephony/phone-numbers/plivo)
 - [Vobiz Phone Number](/agents/voice-agent/telephony/phone-numbers/vobiz)
+- [Telnyx Phone Number](/agents/voice-agent/telephony/phone-numbers/telnyx)
 - [SIP Trunking — Introduction](/agents/voice-agent/telephony/sip-trunks/introduction)
 - [SIP Trunking with Twilio](/agents/voice-agent/telephony/sip-trunks/twilio)
 - [SIP Trunking with Plivo](/agents/voice-agent/telephony/sip-trunks/plivo)
