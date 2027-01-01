@@ -252,7 +252,7 @@ Every row of the list, and the base of [Get a call](#get-a-call).
 | `direction` | string | `inbound` or `outbound`; empty for web calls |
 | `end_reason` | string | Why the call ended — see [End reasons](#end-reasons) |
 | `end_reason_detail` | string | The provider's own words when a dial failed; empty otherwise |
-| `hangup_cause_code` / `hangup_cause_name` / `hangup_source` | string | The carrier's disconnect metadata. Empty when the provider sent none |
+| `hangup_cause_code` / `hangup_cause_name` / `hangup_source` | string | The carrier's disconnect metadata. Empty when the provider sent none. On a call over your own SIP trunk the carrier reports none, so `hangup_cause_name` and `hangup_source` are derived from the end reason — for inbound and outbound alike, in the same wording as a Plivo call — while `hangup_cause_code` stays empty. `hangup_source` is then `Caller`, `Callee`, `API Request` or `Error`, where `Caller` is whoever dialled (the customer on inbound, the agent on outbound) |
 | `stir_verification` | string | STIR/SHAKEN attestation as reported by Twilio; empty on other providers |
 | `answered_by` | string | Answering-machine detection on an outbound dial: `human`, `machine`, or empty when not classified |
 | `status` | string | `completed` or `failed` |
@@ -273,7 +273,7 @@ Credits are looked up from the billing system per call when you request the list
 
 | Value | Meaning |
 |---|---|
-| `customer-ended-call` | The caller hung up |
+| `customer-ended-call` | The caller hung up. On an answered inbound call, a caller hangup is recorded here, not as `carrier-hangup` |
 | `agent-ended-call` | The agent ended the call after completing its objective |
 | `silence-timeout` | Nobody spoke for the configured silence window |
 | `max-duration-reached` | The agent's maximum call duration was hit |
@@ -283,7 +283,7 @@ Credits are looked up from the billing system per call when you request the list
 | `supervisor-transferred` | A transfer was requested through the [live call control API](./live-control.mdx). It also reads this when that transfer failed and the call carried on |
 | `caller-not-allowed` | An inbound call screened out because the agent only accepts known callers and the number wasn't in its data source |
 | `concurrency-limit` | An inbound call on a SIP trunk number that was turned away because every slot of the **Public API** share was in use |
-| `no-answer` / `busy` / `declined` / `failed-dial` / `carrier-hangup` | The dial did not connect, or the carrier ended it — `end_reason_detail` and the `hangup_cause_*` fields carry the carrier's reason |
+| `no-answer` / `busy` / `declined` / `failed-dial` / `carrier-hangup` | The dial did not connect, or the carrier ended it — `end_reason_detail` and the `hangup_cause_*` fields carry the carrier's reason. `carrier-hangup` also covers a call that dropped with neither side hanging up, and an inbound caller who hung up before the agent answered |
 | `region-blocked` | The agent uses a provider that can't serve this deployment's data-residency region. The call ended before any provider connected |
 | `agent-error` / `transcriber-error` / `llm-error` / `tts-error` / `transport-error` / `worker-shutdown` | The platform ended the call |
 
@@ -528,6 +528,20 @@ curl -X GET 'https://<your-dronahq-host>/voice/calls/<call-id>/events?severity=w
 | `attributes` | Structured detail, specific to the event; `{}` when it has none |
 | `consumption` | Tokens consumed by this event, where a model ran; `{}` or `null` otherwise |
 | `skill_selection` / `skill_execution` / `skill_extraction` | Present on skill events only |
+
+:::note Every tool is a set of events that name it
+A tool the agent used — a tool the model called, a knowledge-base query, or a background tool — is logged as events that carry the tool's name in `attributes.toolName`, so you can follow one tool through the timeline. The states read the same for all of them:
+
+| `event_name` | `category` | State |
+|---|---|---|
+| `agent.model.toolCallStarted` | `model` | Started — written when the tool runs, not when the model asked for it |
+| `agent.model.toolCallSucceeded` / `agent.model.toolCallFailed` | `model` | Finished. `attributes.status` is `succeeded`, `failed`, `timed_out`, … and a failure also carries `error` |
+| `agent.model.toolCallSkipped` | `model` | The model asked for the tool but it never ran; `attributes.reason` says why |
+| `agent.model.toolCallUnresolved` | `model` | The call stopped waiting for a background tool (barge-in, hang-up, or timeout). A later outcome can replace it |
+| `agent.knowledgeBase.queryStarted` / `queryCompleted` / `queryFailed` | `knowledge_base` | A knowledge-base lookup, started then finished |
+
+The tool's call and its result are also in the message log as `tool-call` / `tool-result` rows — see [Get messages](#get-messages).
+:::
 
 :::note A typical call has hundreds of events
 Page with `offset` / `limit` and `has_more`. The default `limit` of 1000 covers most calls in one request.

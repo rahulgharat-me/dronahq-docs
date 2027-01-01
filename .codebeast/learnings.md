@@ -21,3 +21,5 @@
 - Docs links between pages resolve against the source path and must include the `.md`/`.mdx` extension, e.g. `../overview.md#anchor`; heading anchors are the lowercased, hyphenated heading text.
 
 - `docs-agents/` is its own Docusaurus plugin instance served at `/agents` with `sidebarsAgents.js` — category order comes from `_category_.json` `position`, page order from each file's `sidebar_position`.
+
+- Voice-agent call-log docs live in two linked files that must stay consistent: builder page `docs-agents/voice-agent/builder/call-logs.md` and API reference `docs-agents/voice-agent/api/calls.mdx`. End-reason vocabulary and field meanings are duplicated across both — edit both when either changes.
