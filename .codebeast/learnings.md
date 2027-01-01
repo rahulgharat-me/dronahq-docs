@@ -15,3 +15,9 @@
 - **Broken-link / markdown warnings are non-fatal:** `onBrokenLinks`/`onBrokenMarkdownLinks`/`onDuplicateRoutes` are `warn`. A build log full of `-> linking to …` lines still ends in `[SUCCESS]` and exit 0. MDX/JSX compile errors, by contrast, are fatal.
 
 - **MDX/JSX strictness in `.md` files:** every `.md`/`.mdx` under `docs/`, `docs-agents/`, `wiki/` is compiled as JSX. Never put a raw `->` (or other bare `>`/`<`) inside JSX element text or it fails to compile — write it in a backtick span or escape it.
+
+- `sidebar_position` accepts floats — use values like `1.1` / `4.5` to slot a new doc between existing pages without renumbering (and thus editing) sibling files you don't own.
+
+- Docs links between pages resolve against the source path and must include the `.md`/`.mdx` extension, e.g. `../overview.md#anchor`; heading anchors are the lowercased, hyphenated heading text.
+
+- `docs-agents/` is its own Docusaurus plugin instance served at `/agents` with `sidebarsAgents.js` — category order comes from `_category_.json` `position`, page order from each file's `sidebar_position`.
