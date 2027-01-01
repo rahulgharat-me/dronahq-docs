@@ -3,6 +3,7 @@
 
 ## Gotchas
 
+- The /agents-changelog page (src/pages/agents-changelog.tsx) renders cards client-side from static/files/agents-changelog.json; the browser accessibility snapshot exposes only the 'Changelog' heading, not the entry cards, so verify card text against the JSON data file plus a screenshot.
 - **`yarn` can't run:** `.yarnrc.yml` sets `yarnPath: .yarn/releases/yarn-3.2.4.cjs`, but that binary is not committed and is absent on a fresh clone/worktree, so every `yarn …` fails with `"yarn-path" option … doesn't exist` (corepack can't take over because yarnPath wins). Use `npm install` + `npm run build` instead — `package-lock.json` is committed.
 
 - **`npm install` resolves build-tool deps far newer than the pinned Docusaurus 2.4.3 toolchain (2023-era), and three of them break `npm run build`.** Fixed by pinning in `package.json` (`overrides` for transitive, direct dep for `@swc/core`); keep these pins:
