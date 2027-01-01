@@ -1,5 +1,32 @@
 [
   {
+    "timestamp": 1798793796221,
+    "tags": [
+      "Agents",
+      "Voice Agents"
+    ],
+    "heading": "",
+    "cards": [
+      {
+        "title": "Added",
+        "type": "added",
+        "points": [
+          "Added Telnyx as a direct phone-number provider, so a voice agent can make and answer calls on your Telnyx number, and send SMS once the number has a Messaging Profile.",
+          "Added the Dynamic Transfer Call voice tool to transfer a call to a number from the agent's instructions or returned by one of its own tools, while refusing numbers only the caller gave.",
+          "Added support for more Voice MCP clients, including ChatGPT, Gemini, Cursor, Windsurf, VS Code, Codex and other HTTP clients."
+        ]
+      },
+      {
+        "title": "Enhanced",
+        "type": "improved",
+        "points": [
+          "Enhanced call log end reasons so an inbound caller hang-up shows as customer ended call instead of carrier hangup, and end reasons now apply to Telnyx calls.",
+          "Enhanced the call log to record every tool call and its result in the transcript and tool events."
+        ]
+      }
+    ]
+  },
+  {
     "timestamp": 1798093800000,
     "tags": [
       "Agents",

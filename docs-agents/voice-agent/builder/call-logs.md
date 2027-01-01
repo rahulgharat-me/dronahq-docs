@@ -37,6 +37,10 @@ A call is removed from Call Logs 30 days after it started. After that, its trans
 | **Credits** | The credits the call used, to two decimals. Shows `—` when the amount couldn't be loaded. A call that never reached the agent uses no credits. |
 | **⋯** | Actions for the call. See [Row Actions](#row-actions). |
 
+:::note SIP trunk calls
+Calls on your own [SIP trunk](/agents/voice-agent/telephony/sip-trunks/introduction) arrive without the provider's disconnect details, so the **Hangup Cause** and **Hangup Source** are worked out from the end reason — for inbound and outbound alike — and shown in the same wording as a Plivo call. The **Hangup Source** reads `Caller`, `Callee`, `API Request` or `Error`, with `Caller` being whoever dialled: the customer on an inbound call, the agent on an outbound one. The code is left blank when nobody reported one.
+:::
+
 The list is sorted by **Start Time**, newest first. Click **Start Time** or **Duration** to sort by that column. The list loads 25 calls at a time, and more load as you scroll.
 
 ### Filters and Search
@@ -83,7 +87,7 @@ The **End Reason** column shows a short code. The call details show the same rea
 
 | End Reason | Meaning |
 |---|---|
-| `customer-ended-call` | The caller hung up. |
+| `customer-ended-call` | The caller hung up. On an answered call this also covers an inbound caller hanging up. |
 | `agent-ended-call` | The agent ended the call. |
 | `silence-timeout` | Nobody spoke for the agent's silence time limit. |
 | `max-duration-reached` | The call reached the agent's maximum call duration. |
@@ -94,7 +98,7 @@ The **End Reason** column shows a short code. The call details show the same rea
 | `caller-not-allowed` | An inbound caller was turned away because the agent only accepts known callers. |
 | `concurrency-limit` | An inbound call on a SIP trunk number was turned away because the **Public API** share of your call capacity was full. See [Call capacity](/agents/voice-agent/telephony/sip-trunks/manage-incoming-calls#call-capacity). |
 | `no-answer` / `busy` / `declined` / `failed-dial` | The call didn't connect. |
-| `carrier-hangup` | The phone carrier ended the call. |
+| `carrier-hangup` | The call dropped with neither side hanging up, or an inbound caller hung up before the agent answered. |
 | `region-blocked` | The agent uses a provider that isn't available in your data-residency region, so the call couldn't start. |
 | `agent-error` / `transcriber-error` / `llm-error` / `tts-error` / `transport-error` / `worker-shutdown` | The call was ended by an error on the platform side. |
 
@@ -138,6 +142,8 @@ Tool calls and anything the agent didn't say out loud are left out. You'll find 
 ### Logs
 
 Every event recorded during the call, under **Call History**. Events are on the left, and the selected event's details are on the right.
+
+Every tool the agent used appears here as its own events, each naming the tool — whether it was a [tool](/agents/voice-agent/builder/tools) the model called, a [knowledge base](/agents/voice-agent/builder/knowledge-base) query, or a background tool that kept running after the turn. The same states read the same way for all of them: an event when the tool **started**, an event when it **finished** (succeeded or failed), and a **skipped** event when the model asked for a tool that never ran. A background tool the call stopped waiting for — after a barge-in, a hang-up, or a timeout — is marked as unresolved; if it finishes later, its outcome replaces that event.
 
 | Filter | Options |
 |---|---|

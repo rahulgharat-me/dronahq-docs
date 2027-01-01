@@ -31,9 +31,12 @@ You sign in with your DronaHQ account over OAuth. No token is needed.
 Pick your MCP client and follow its page to add the server and sign in:
 
 - [Claude and Claude Code](./clients/claude.md)
+- [ChatGPT](./clients/chatgpt.md)
+- [Gemini](./clients/gemini.md)
 - [Cursor](./clients/cursor.md)
 - [Windsurf](./clients/windsurf.md)
 - [VS Code](./clients/vs-code.md)
+- [Codex](./clients/codex.md)
 - [Other clients (HTTP)](./clients/other-clients.md)
 
 Once connected, try asking your agent: “List my DronaHQ voice agents.”
