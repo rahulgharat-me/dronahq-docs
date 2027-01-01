@@ -17,9 +17,9 @@ Add the server as a custom connector. Use the quick connect below, or follow the
 
 <ClaudeConnect mode="app" url="https://mcp.dronahq.com/voice/mcp" />
 
-Opens the Claude desktop app on Connectors and copies the server URL.
+Opens the Claude desktop app on Plugins and copies the server URL.
 
-1. In Claude, open **Customize** > **Connectors** and choose **Add custom connector**.
+1. In Claude, open **Plugins**, click **Add** at the top right, then **Add custom connector**.
 2. Paste the MCP server URL (Open Claude already copied it), add it, then select **Connect**.
 3. Sign in to DronaHQ and choose which voice agents Claude may use.
 4. Select **Allow**. Turn the connector on in a chat and ask, for example, “show my last 5 calls”.
@@ -31,7 +31,7 @@ Opens the Claude desktop app on Connectors and copies the server URL.
 
 Opens claude.ai with Add custom connector filled in.
 
-1. Select **Add to claude.ai**, or on claude.ai open **Customize** > **Connectors** > **Add custom connector**.
+1. Select **Add to claude.ai**, or on claude.ai open **Plugins**, click **Add** at the top right, then **Add custom connector**.
 2. Check the name and MCP server URL (paste the URL if you opened the dialog yourself), add it, then select **Connect**.
 3. Sign in to DronaHQ and choose which voice agents Claude may use.
 4. Select **Allow**. Turn the connector on in a chat and ask, for example, “show my last 5 calls”.
@@ -43,7 +43,7 @@ On Team and Enterprise plans, an Owner must add the connector first. See [Team a
 
 ### Individual plans
 
-1. Go to Customize > Connectors, select Add, then Custom > Web.
+1. Go to Plugins, click Add at the top right, then Add custom connector.
 2. Enter DronaHQ Communications as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Continue.
 3. Select Connect, then sign in with your DronaHQ account in the browser.
 
@@ -53,7 +53,7 @@ Members can't add a custom connector themselves. An Owner adds it for the organi
 
 1. Go to Organization settings > Connectors, select Add, then Custom. If Claude asks for the connector type, choose Web.
 2. Enter DronaHQ Communications as the name and `https://mcp.dronahq.com/voice/mcp` as the URL, then select Add.
-3. Each member then goes to Customize > Connectors, finds DronaHQ Communications (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
+3. Each member then goes to Plugins, finds DronaHQ Communications (labeled as custom), and selects Connect to sign in with their own DronaHQ account.
 
 ## Interactive cards
 
